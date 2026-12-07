@@ -14,7 +14,7 @@ export default async (req) => {
     return json({ ok: false, error: "bad part" }, 400);
   if (typeof data !== "string" || data.length > 1500000) return json({ ok: false, error: "bad data" }, 400);
 
-  const store = getStore("proposals");
+  const store = getStore({ name: "proposals", consistency: "strong" });
   if (await store.getMetadata(`html/${id}`)) return json({ ok: false, error: "exists" }, 409);
 
   await store.set(`tmp/${id}/${part}`, data);

@@ -14,7 +14,7 @@ export default async (req) => {
   if (typeof id !== "string" || !UUID.test(id)) return json({ ok: false, error: "bad id" }, 400);
   if (typeof sig !== "string" || !sig.startsWith("data:image/png;base64,") || sig.length > 400000)
     return json({ ok: false, error: "bad signature" }, 400);
-  const store = getStore("proposals");
+  const store = getStore({ name: "proposals", consistency: "strong" });
   if (!(await store.getMetadata(`html/${id}`))) return json({ ok: false, error: "unknown proposal" }, 404);
   if (await store.getMetadata(`sig/${id}`)) return json({ ok: false, error: "already signed" }, 409);
   const rec = {

@@ -7,7 +7,7 @@ export default async (req) => {
   const url = new URL(req.url);
   const id = (url.searchParams.get("id") || "").replace(/\/+$/, "");
   if (!UUID.test(id)) return new Response("Not found", { status: 404 });
-  const store = getStore("proposals");
+  const store = getStore({ name: "proposals", consistency: "strong" });
   const html = await store.get(`html/${id}`, { type: "text" });
   if (html === null) return new Response("Proposal not found", { status: 404 });
   let signed = null;
