@@ -2163,6 +2163,60 @@ document.getElementById('label-input').addEventListener('keydown',function(e){
 });
 
 // ── Summary ───────────────────────────────────────────────────────────────────
+
+// ── Shared language (QuickBooks / GoHighLevel names) ───────────────────────────
+function edgeName(){var v=S.sqftOverrides&&S.sqftOverrides['__edging__'];return v==='Steel Edging'?'Steel Edging':'Concrete Curbing';}
+function edgeDesc(){return edgeName()==='Steel Edging'?'Steel edging to define and protect every edge':'Custom-colored curbing to define and protect every edge';}
+function setEdge(v){if(!S.sqftOverrides)S.sqftOverrides={};S.sqftOverrides['__edging__']=v;renderSum();}
+function setSod(on){if(!S.sqftOverrides)S.sqftOverrides={};S.sqftOverrides['__sod__']=on?1:0;renderSum();}
+function buildTakeoff(){
+  var data=computeSummary(),ov=S.sqftOverrides||{},pr=S.prices||{};
+  var sod=!!ov['__sod__'];
+  var g=function(id){var e=document.getElementById(id);return e?e.value:'';};
+  var areas=[],turfSqFt=0;
+  S.objs.filter(function(o){return o.fill;}).forEach(function(o,i){
+    var sf=ov[o.id]!==undefined?ov[o.id]:sqFt(o);sf=sf||0;
+    var nm={turf:sod?'Premium Synthetic Turf Package':'Landscape Turf',fringe:'Fringe',putting:'Putting Green',concrete:'Concrete',rockarea:'Rock'}[o.fill]||(o.areaLabel||'Custom Area');
+    var isTurf=(o.fill==='turf'||o.fill==='fringe'||o.fill==='putting');
+    if(isTurf)turfSqFt+=sf;
+    areas.push({item:nm,label:o.areaLabel||('Area '+(i+1)),description:o.areaDesc||'',sqFt:+sf.toFixed(1),ratePerSqFt:pr[o.id]||0});
+  });
+  var edgeFt=ov['__curb__']!==undefined?ov['__curb__']:data.curbFt;
+  var extras=[];
+  Object.keys(data.stampCounts).forEach(function(k){
+    var n=data.stampCounts[k];
+    var nm=k==='sprinkler'?'Sprinkler Capping':(function(){for(var i=0;i<STAMPS.length;i++)if(STAMPS[i].id===k)return STAMPS[i].name;return k;})();
+    extras.push({item:nm,qty:n});
+  });
+  return{source:'GroundPlan',date:new Date().toISOString().slice(0,10),
+    customer:g('sum-cname'),email:g('sum-cemail'),address:g('sum-caddr'),project:g('sum-pname'),
+    squareFt:+turfSqFt.toFixed(1),linearFt:+(edgeFt||0).toFixed(1),edging:edgeFt>0?edgeName():'',
+    sodRemoval:sod,areas:areas,extras:extras};
+}
+function takeoffText(){
+  var t=buildTakeoff(),L=[];
+  L.push('GROUNDPLAN TAKEOFF - '+(t.project||'Untitled')+' ('+t.date+')');
+  if(t.customer)L.push('Customer: '+t.customer);
+  if(t.address)L.push('Address: '+t.address);
+  L.push('Square Ft: '+t.squareFt);
+  L.push('Linear Ft.: '+t.linearFt+(t.edging?' ('+t.edging+')':''));
+  L.push('Sod removal: '+(t.sodRemoval?'Yes':'No'));
+  t.areas.forEach(function(a){L.push('- '+a.item+' | '+a.label+' | '+a.sqFt+' sq ft'+(a.ratePerSqFt?' @ $'+a.ratePerSqFt+'/sq ft':'')+(a.description?' | '+a.description:''));});
+  if(t.extras.length)L.push('Extras: '+t.extras.map(function(e){return e.item+' x'+e.qty;}).join(', '));
+  return L.join('\n');
+}
+function copyTakeoff(){
+  var txt=takeoffText();
+  try{navigator.clipboard.writeText(txt).then(function(){toast('Takeoff copied ✓');},function(){window.prompt('Copy takeoff:',txt);});}
+  catch(e){window.prompt('Copy takeoff:',txt);}
+}
+function downloadTakeoff(){
+  var t=buildTakeoff();
+  var blob=new Blob([JSON.stringify(t,null,2)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=((t.project||'takeoff').replace(/[^A-Za-z0-9 _-]/g,'')||'takeoff')+' takeoff.json';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+}
 function computeSummary(){
   var fillTotals={},curbFt=0,linFt=0,stampCounts={};
   for(var i=0;i<S.objs.length;i++){
@@ -2264,9 +2318,10 @@ function renderSum(){
     var crate=S.prices['__curb__']||0;
     var cTotal=cft*crate;
     grandTotal+=cTotal;
-    html+='<div class="sum-sec"><div class="sum-sec-t">&#9135; Concrete Curbing</div>'
+    html+='<div class="sum-sec"><div class="sum-sec-t">&#9135; Edging</div>'
+      +'<div class="sum-row" style="gap:6px;align-items:center"><div style="flex:1;color:#9ca3af;font-size:11px">Edging type</div><select onchange="setEdge(this.value)" style="background:#111827;border:1px solid rgba(255,255,255,0.15);border-radius:6px;color:#f9fafb;padding:3px 6px;font-size:12px"><option'+(edgeName()==='Concrete Curbing'?' selected':'')+'>Concrete Curbing</option><option'+(edgeName()==='Steel Edging'?' selected':'')+'>Steel Edging</option></select></div>'
       +'<div class="sum-row" style="flex-wrap:wrap;gap:4px;align-items:center">'
-      +'<div style="flex:1;color:#f9fafb;font-size:12px;font-weight:600">Total Curbing</div>'
+      +'<div style="flex:1;color:#f9fafb;font-size:12px;font-weight:600">Total Edging</div>'
       +'<div style="display:flex;align-items:center;gap:3px;flex-shrink:0">'
       +'<input type="number" value="'+cft.toFixed(1)+'" min="0" step="0.5" data-fid="__curb__" onchange="handleSqftChange(this);renderSum()" '
       +'style="width:60px;background:#111827;border:1px solid rgba(255,255,255,0.15);border-radius:6px;color:#86efac;padding:3px 5px;font-size:12px;font-weight:700;text-align:right">'
@@ -2314,6 +2369,10 @@ function renderSum(){
       +'</div>';
   }
 
+  html+='<div class="sum-sec"><div class="sum-sec-t">&#8681; Export Takeoff</div>'
+    +'<div class="sum-row" style="gap:8px;align-items:center"><label style="flex:1;color:#f9fafb;font-size:12px"><input type="checkbox" '+((S.sqftOverrides&&S.sqftOverrides['__sod__'])?'checked ':'')+'onchange="setSod(this.checked)"> Sod removal needed (Premium package)</label></div>'
+    +'<div class="sum-row" style="gap:8px"><button onclick="copyTakeoff()" style="flex:1;background:rgba(34,197,94,0.2);color:#86efac;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer">Copy Takeoff</button>'
+    +'<button onclick="downloadTakeoff()" style="flex:1;background:rgba(59,130,246,0.2);color:#93c5fd;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer">Download JSON</button></div></div>';
   document.getElementById('sum-content').innerHTML=html;
 }
 
@@ -2576,7 +2635,7 @@ function exportPDF(){
   // Custom added items
   if(S.customItems){for(var ci3=0;ci3<S.customItems.length;ci3++){var cit=S.customItems[ci3];var csf=parseFloat(cit.sqft)||0;tot+=csf;fillRows+='<tr><td style="padding:8px 12px;border-bottom:1px solid #f1f5f9"><span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:'+cit.color+';vertical-align:middle;margin-right:6px"></span><strong>'+cit.name+'</strong></td><td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;color:#6b7280;font-size:11px">Manual entry</td><td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:700;color:#16a34a">'+csf.toFixed(1)+' ft\u00B2</td></tr>';}}
   if(filledObjs.length>1)fillRows+='<tr><td colspan="2" style="padding:10px 12px;font-weight:700">Total Fill Area</td><td style="padding:10px 12px;text-align:right;font-weight:800;font-size:15px;color:#16a34a">'+tot.toFixed(1)+' ft\u00B2</td></tr>';
-  var curbRow=data.curbFt>0?'<tr><td colspan="2" style="padding:8px 12px;border-bottom:1px solid #f1f5f9">Concrete Curbing</td><td style="padding:8px 12px;text-align:right;font-weight:700">'+data.curbFt.toFixed(1)+' lin ft</td></tr>':'';
+  var curbRow=data.curbFt>0?'<tr><td colspan="2" style="padding:8px 12px;border-bottom:1px solid #f1f5f9">'+edgeName()+'</td><td style="padding:8px 12px;text-align:right;font-weight:700">'+data.curbFt.toFixed(1)+' lin ft</td></tr>':'';
   var linRow=data.linFt>0.1?'<tr><td colspan="2" style="padding:8px 12px;border-bottom:1px solid #f1f5f9">Lines / Edges</td><td style="padding:8px 12px;text-align:right;font-weight:700">'+data.linFt.toFixed(1)+' lin ft</td></tr>':'';
   var stampRows='';var stampIds=Object.keys(data.stampCounts);
   for(var si=0;si<stampIds.length;si++){
@@ -2737,7 +2796,7 @@ var _cn=cname||'Customer';
     var _crate=_prices['__curb__']||0;
     var _cAmt=_cft*_crate;
     _lineTotal+=_cAmt;
-    _matRows+='<tr style="border-bottom:1px solid #e5e7eb"><td style="padding:10px 16px;font-size:10pt">Concrete Curbing / Edging</td>'
+    _matRows+='<tr style="border-bottom:1px solid #e5e7eb"><td style="padding:10px 16px;font-size:10pt">'+edgeName()+'</td>'
       +'<td style="padding:10px 16px;color:#6b7280;font-size:9pt">'+_cft.toFixed(1)+' lin ft'+(_crate>0?' @ $'+_crate.toFixed(2)+'/ft':'')+'</td>'
       +'<td style="padding:10px 16px;text-align:right;font-size:10pt;font-weight:700;color:#15803d">'+(_cAmt>0?'$'+_cAmt.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'&mdash;')+'</td></tr>';
   }
@@ -2996,7 +3055,7 @@ var _cn=cname||'Customer';
   +'<tr style="background:#f8fafc"><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;color:#16a34a;font-weight:700">&#10003;</td><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;font-weight:600;color:#1f2937">Site Preparation &amp; Weed Barrier</td><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;color:#6b7280">Removal of existing material, grade, and install weed membrane</td></tr>'
   +'<tr><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;color:#16a34a;font-weight:700">&#10003;</td><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;font-weight:600;color:#1f2937">Crushed Base Compaction</td><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;color:#6b7280">3–4" compacted decomposed granite base for drainage and stability</td></tr>'
   +'<tr style="background:#f8fafc"><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;color:#16a34a;font-weight:700">&#10003;</td><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;font-weight:600;color:#1f2937">Premium Synthetic Turf</td><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;color:#6b7280">UV-stabilized, pet-safe, lead-free — built for desert heat</td></tr>'
-  +'<tr><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;color:#16a34a;font-weight:700">&#10003;</td><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;font-weight:600;color:#1f2937">Concrete Curbing &amp; Edging</td><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;color:#6b7280">Custom-colored curbing to define and protect every edge</td></tr>'
+  +'<tr><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;color:#16a34a;font-weight:700">&#10003;</td><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;font-weight:600;color:#1f2937">'+edgeName()+'</td><td style="padding:9px 16px;border-bottom:1px solid #f1f5f9;color:#6b7280">'+edgeDesc()+'</td></tr>'
   +'<tr style="background:#f8fafc"><td style="padding:9px 16px;color:#16a34a;font-weight:700">&#10003;</td><td style="padding:9px 16px;font-weight:600;color:#1f2937">Silica Sand Infill &amp; Brushing</td><td style="padding:9px 16px;color:#6b7280">Weighted and brushed for a natural, upright blade appearance</td></tr>'
   +'</table>'
   +'</div>'
