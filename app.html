@@ -2169,6 +2169,33 @@ function edgeName(){var v=S.sqftOverrides&&S.sqftOverrides['__edging__'];return 
 function edgeDesc(){return edgeName()==='Steel Edging'?'Steel edging to define and protect every edge':'Custom-colored curbing to define and protect every edge';}
 function setEdge(v){if(!S.sqftOverrides)S.sqftOverrides={};S.sqftOverrides['__edging__']=v;renderSum();}
 function setSod(on){if(!S.sqftOverrides)S.sqftOverrides={};S.sqftOverrides['__sod__']=on?1:0;renderSum();}
+
+async function createCustomerLink(){
+  if(!S.objs.length){toast('Draw something first');return;}
+  toast('Building customer link...');
+  try{
+    exportPDFQuiet();
+    var html=window._lastExportHtml;
+    if(!html)throw new Error('no proposal');
+    var id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,function(){return Math.floor(Math.random()*16).toString(16);});
+    var size=900000,total=Math.ceil(html.length/size);
+    for(var i=0;i<total;i++){
+      var r=await fetch('/.netlify/functions/proposal-save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,part:i,total:total,data:html.slice(i*size,(i+1)*size)})});
+      var j=await r.json();
+      if(!j.ok)throw new Error(j.error||'save failed');
+    }
+    S.lastProposalUrl=location.origin+'/p/'+id;
+    try{navigator.clipboard.writeText(S.lastProposalUrl);}catch(e){}
+    toast('Customer link ready and copied ✓');
+    renderSum();
+  }catch(e){toast('Could not create link: '+(e.message||e));}
+}
+function shareCustomerLink(){
+  var u=S.lastProposalUrl;if(!u)return;
+  var nm=(document.getElementById('sum-cname')||{}).value||'';
+  if(navigator.share){navigator.share({title:'ZeroScape Turf proposal',text:'Your ZeroScape Turf proposal'+(nm?' for '+nm:'')+': ',url:u}).catch(function(){});}
+  else{try{navigator.clipboard.writeText(u);}catch(e){}toast('Link copied ✓');}
+}
 function buildTakeoff(){
   var data=computeSummary(),ov=S.sqftOverrides||{},pr=S.prices||{};
   var sod=!!ov['__sod__'];
@@ -2191,7 +2218,7 @@ function buildTakeoff(){
   return{source:'GroundPlan',date:new Date().toISOString().slice(0,10),
     customer:g('sum-cname'),email:g('sum-cemail'),address:g('sum-caddr'),project:g('sum-pname'),
     squareFt:+turfSqFt.toFixed(1),linearFt:+(edgeFt||0).toFixed(1),edging:edgeFt>0?edgeName():'',
-    sodRemoval:sod,areas:areas,extras:extras};
+    sodRemoval:sod,proposalUrl:S.lastProposalUrl||'',areas:areas,extras:extras};
 }
 function takeoffText(){
   var t=buildTakeoff(),L=[];
@@ -2372,7 +2399,10 @@ function renderSum(){
   html+='<div class="sum-sec"><div class="sum-sec-t">&#8681; Export Takeoff</div>'
     +'<div class="sum-row" style="gap:8px;align-items:center"><label style="flex:1;color:#f9fafb;font-size:12px"><input type="checkbox" '+((S.sqftOverrides&&S.sqftOverrides['__sod__'])?'checked ':'')+'onchange="setSod(this.checked)"> Sod removal needed (Premium package)</label></div>'
     +'<div class="sum-row" style="gap:8px"><button onclick="copyTakeoff()" style="flex:1;background:rgba(34,197,94,0.2);color:#86efac;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer">Copy Takeoff</button>'
-    +'<button onclick="downloadTakeoff()" style="flex:1;background:rgba(59,130,246,0.2);color:#93c5fd;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer">Download JSON</button></div></div>';
+    +'<button onclick="downloadTakeoff()" style="flex:1;background:rgba(59,130,246,0.2);color:#93c5fd;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer">Download JSON</button></div>'
+    +'<div class="sum-row" style="gap:8px"><button onclick="createCustomerLink()" style="flex:1;background:#16a34a;color:#fff;border:none;border-radius:8px;padding:11px;font-size:13px;font-weight:800;cursor:pointer">Create Customer Link</button></div>'
+    +(S.lastProposalUrl?'<div class="sum-row" style="flex-direction:column;align-items:stretch;gap:6px"><div style="color:#86efac;font-size:11px;word-break:break-all">'+S.lastProposalUrl+'</div><button onclick="shareCustomerLink()" style="background:rgba(34,197,94,0.2);color:#86efac;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer">Share Link</button></div>':'')
+    +'</div>';
   document.getElementById('sum-content').innerHTML=html;
 }
 
@@ -2491,7 +2521,7 @@ function newProject(){
   try{localStorage.removeItem('gp_autosave');}catch(e){}
   S.objs=[];S.hist=[];setSel(null);S.chain=[];
   S.pan={x:80,y:100};S.scale=1;S.ppf=40;
-  S.customItems=[];S.sqftOverrides={};
+  S.customItems=[];S.sqftOverrides={};S.lastProposalUrl='';
   S.preview=null;S.phase='idle';S.chainCurved=false;
   ['sum-pname','sum-cname','sum-cemail','sum-caddr'].forEach(function(eid){
     var el=document.getElementById(eid);if(el)el.value='';
@@ -2997,6 +3027,7 @@ var _cn=cname||'Customer';
     +'  });'
     +'  _psModal.style.display=\'none\';'
     +'  if(top!==self)top.postMessage({type:\'gp-signed\',sig:sigData,initials:initials,date:date},\'*\');'
+    +'  if(window.GP_PROPOSAL_ID&&window.GP_SIGN_URL){fetch(window.GP_SIGN_URL,{method:\'POST\',headers:{\'Content-Type\':\'text/plain\'},body:JSON.stringify({id:window.GP_PROPOSAL_ID,sig:sigData,initials:initials,date:date})}).then(function(r){return r.json();}).then(function(j){if(!j.ok)alert(\'Your signature could not be saved. Please try again or contact ZeroScape Turf.\');}).catch(function(){alert(\'Your signature could not be saved. Check your connection and try again.\');});}'
     +'};'
     +'})()'
     +'<\/scr'+'ipt>';

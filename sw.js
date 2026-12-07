@@ -1,4 +1,4 @@
-var CACHE = 'groundplan-v47';
+var CACHE = 'groundplan-v48';
 var FILES = ['/', '/index.html', '/app.html'];
 
 self.addEventListener('install', function(e) {
@@ -18,6 +18,7 @@ self.addEventListener('activate', function(e) {
 });
 
 self.addEventListener('fetch', function(e) {
+  if (e.request.method !== 'GET' || e.request.url.indexOf('/.netlify/') !== -1 || e.request.url.indexOf('/p/') !== -1) return;
   e.respondWith(
     fetch(e.request).then(function(res) {
       var clone = res.clone();

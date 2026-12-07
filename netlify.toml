@@ -9,3 +9,12 @@
 
 # Password protection is handled via Netlify Identity
 # Set up in Netlify dashboard > Site settings > Identity
+
+[functions]
+  directory = "netlify/functions"
+
+[[redirects]]
+  from = "/p/*"
+  to = "/.netlify/functions/proposal-view?id=:splat"
+  status = 200
+  force = true
