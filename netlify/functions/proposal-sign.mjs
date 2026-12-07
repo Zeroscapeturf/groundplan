@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import { ghl, ghlConfigured } from "./ghl-lib.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "cache-control": "no-store" };
@@ -24,5 +25,17 @@ export default async (req) => {
     signedAt: new Date().toISOString(),
   };
   await store.set(`sig/${id}`, JSON.stringify(rec), { metadata: { signedAt: rec.signedAt } });
+  // Tell GoHighLevel (best effort) so the signed proposal is in the customer's record
+  try {
+    const raw = await store.get(`ghl/${id}`, { type: "text" });
+    if (raw && ghlConfigured()) {
+      const g = JSON.parse(raw);
+      const link = `${new URL(req.url).origin}/p/${id}`;
+      await ghl(`/contacts/${g.contactId}/notes`, {
+        method: "POST",
+        body: { body: `PROPOSAL SIGNED ${rec.date} (initials ${rec.initials || "n/a"})\nSigned copy: ${link}` },
+      });
+    }
+  } catch {}
   return json({ ok: true });
 };

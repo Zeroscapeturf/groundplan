@@ -2170,6 +2170,33 @@ function edgeDesc(){return edgeName()==='Steel Edging'?'Steel edging to define a
 function setEdge(v){if(!S.sqftOverrides)S.sqftOverrides={};S.sqftOverrides['__edging__']=v;renderSum();}
 function setSod(on){if(!S.sqftOverrides)S.sqftOverrides={};S.sqftOverrides['__sod__']=on?1:0;renderSum();}
 
+
+async function sendViaGHL(){
+  if(!S.lastProposalUrl){toast('Create the customer link first');return;}
+  var t=buildTakeoff();
+  if(!t.email){toast('Add the customer email first');return;}
+  var pin='';try{pin=localStorage.getItem('gp_send_pin')||'';}catch(e){}
+  if(!pin){pin=window.prompt('Enter your send PIN');if(!pin)return;}
+  async function call(body){
+    var r=await fetch('/.netlify/functions/ghl-send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({pin:pin,takeoff:t},body))});
+    return r.json();
+  }
+  try{
+    toast('Checking GoHighLevel...');
+    var p=await call({step:'preview'});
+    if(!p.ok){if(p.badPin){try{localStorage.removeItem('gp_send_pin');}catch(e){}}toast(p.error||'Could not check GoHighLevel');return;}
+    try{localStorage.setItem('gp_send_pin',pin);}catch(e){}
+    var create=false;
+    if(!p.found){
+      if(!window.confirm('No GoHighLevel contact has the email '+p.email+'.\n\nCreate a new contact for '+(p.name||'this customer')+' and send the proposal?'))return;
+      create=true;
+    }else if(!window.confirm('Send the proposal to '+p.name+' ('+p.email+') through GoHighLevel?\n\nThis updates Square Ft and Linear Ft., adds a note, and emails them the link.'))return;
+    toast('Sending through GoHighLevel...');
+    var s=await call({step:'send',createIfMissing:create});
+    if(!s.ok){toast(s.error||'Send failed');return;}
+    toast('Sent through GoHighLevel ✓');
+  }catch(e){toast('Could not reach GoHighLevel: '+(e.message||e));}
+}
 async function createCustomerLink(){
   if(!S.objs.length){toast('Draw something first');return;}
   toast('Building customer link...');
@@ -2401,7 +2428,7 @@ function renderSum(){
     +'<div class="sum-row" style="gap:8px"><button onclick="copyTakeoff()" style="flex:1;background:rgba(34,197,94,0.2);color:#86efac;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer">Copy Takeoff</button>'
     +'<button onclick="downloadTakeoff()" style="flex:1;background:rgba(59,130,246,0.2);color:#93c5fd;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer">Download JSON</button></div>'
     +'<div class="sum-row" style="gap:8px"><button onclick="createCustomerLink()" style="flex:1;background:#16a34a;color:#fff;border:none;border-radius:8px;padding:11px;font-size:13px;font-weight:800;cursor:pointer">Create Customer Link</button></div>'
-    +(S.lastProposalUrl?'<div class="sum-row" style="flex-direction:column;align-items:stretch;gap:6px"><div style="color:#86efac;font-size:11px;word-break:break-all">'+S.lastProposalUrl+'</div><button onclick="shareCustomerLink()" style="background:rgba(34,197,94,0.2);color:#86efac;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer">Share Link</button></div>':'')
+    +(S.lastProposalUrl?'<div class="sum-row" style="flex-direction:column;align-items:stretch;gap:6px"><div style="color:#86efac;font-size:11px;word-break:break-all">'+S.lastProposalUrl+'</div><button onclick="sendViaGHL()" style="background:#2563eb;color:#fff;border:none;border-radius:8px;padding:11px;font-size:13px;font-weight:800;cursor:pointer">Send via GoHighLevel</button><button onclick="shareCustomerLink()" style="background:rgba(34,197,94,0.2);color:#86efac;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer">Share Link (manual)</button></div>':'')
     +'</div>';
   document.getElementById('sum-content').innerHTML=html;
 }
