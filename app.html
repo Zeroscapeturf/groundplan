@@ -2179,7 +2179,7 @@ function buildTakeoff(){
     var nm={turf:sod?'Premium Synthetic Turf Package':'Landscape Turf',fringe:'Fringe',putting:'Putting Green',concrete:'Concrete',rockarea:'Rock'}[o.fill]||(o.areaLabel||'Custom Area');
     var isTurf=(o.fill==='turf'||o.fill==='fringe'||o.fill==='putting');
     if(isTurf)turfSqFt+=sf;
-    areas.push({item:nm,label:o.areaLabel||('Area '+(i+1)),description:o.areaDesc||'',sqFt:+sf.toFixed(1),ratePerSqFt:pr[o.id]||0});
+    areas.push({item:nm,label:o.areaLabel||('Area '+(i+1)),description:o.areaDesc||'',sqFt:+sf.toFixed(1),ratePerSqFt:pr[o.id]||0,newQuickBooksItem:(o.fill==='custom'||o.fill==='concrete')});
   });
   var edgeFt=ov['__curb__']!==undefined?ov['__curb__']:data.curbFt;
   var extras=[];
@@ -2201,7 +2201,7 @@ function takeoffText(){
   L.push('Square Ft: '+t.squareFt);
   L.push('Linear Ft.: '+t.linearFt+(t.edging?' ('+t.edging+')':''));
   L.push('Sod removal: '+(t.sodRemoval?'Yes':'No'));
-  t.areas.forEach(function(a){L.push('- '+a.item+' | '+a.label+' | '+a.sqFt+' sq ft'+(a.ratePerSqFt?' @ $'+a.ratePerSqFt+'/sq ft':'')+(a.description?' | '+a.description:''));});
+  t.areas.forEach(function(a){L.push('- '+a.item+' | '+a.label+' | '+a.sqFt+' sq ft'+(a.ratePerSqFt?' @ $'+a.ratePerSqFt+'/sq ft':'')+(a.description?' | '+a.description:'')+(a.newQuickBooksItem?' | NEW ITEM - needs QuickBooks approval':''));});
   if(t.extras.length)L.push('Extras: '+t.extras.map(function(e){return e.item+' x'+e.qty;}).join(', '));
   return L.join('\n');
 }
@@ -2263,7 +2263,7 @@ function renderSum(){
       var sf=S.sqftOverrides[fid2]!==undefined?S.sqftOverrides[fid2]:sqFt(fo2);
       if(!sf)sf=0;
       var rate=S.prices[fid2]||0;
-      var rowTotal=sf*rate;
+      var rowTotal=Math.round(sf*10)/10*rate;
       grandTotal+=rowTotal;
       var mat=null;for(var mi=0;mi<MATS.length;mi++){if(MATS[mi].id===fo2.fill){mat=MATS[mi];break;}}
       var swCol=fo2.fill==='custom'?(fo2.customColor||'#6366f1'):(mat?mat.sw:'#888');
@@ -2618,8 +2618,8 @@ function exportPDF(){
     var _id=_tx.getImageData(0,0,_tc.width,_tc.height),_d=_id.data,_w=_tc.width,_h=_tc.height;
     var _r0=_d[0],_g0=_d[1],_b0=_d[2],_x0=_w,_y0=_h,_x1=0,_y1=0;
     for(var _y=0;_y<_h;_y+=2){for(var _x=0;_x<_w;_x+=2){var _p=(_y*_w+_x)*4;
-      if(Math.abs(_d[_p]-_r0)+Math.abs(_d[_p+1]-_g0)+Math.abs(_d[_p+2]-_b0)>40){if(_x<_x0)_x0=_x;if(_x>_x1)_x1=_x;if(_y<_y0)_y0=_y;if(_y>_y1)_y1=_y;}}}
-    if(_x1>_x0&&_y1>_y0){var _pad=40;_x0=Math.max(0,_x0-_pad);_y0=Math.max(0,_y0-_pad);_x1=Math.min(_w,_x1+_pad);_y1=Math.min(_h,_y1+_pad);
+      if(Math.abs(_d[_p]-_r0)+Math.abs(_d[_p+1]-_g0)+Math.abs(_d[_p+2]-_b0)> 70){if(_x<_x0)_x0=_x;if(_x>_x1)_x1=_x;if(_y<_y0)_y0=_y;if(_y>_y1)_y1=_y;}}}
+    if(_x1>_x0&&_y1>_y0){var _pad=24;_x0=Math.max(0,_x0-_pad);_y0=Math.max(0,_y0-_pad);_x1=Math.min(_w,_x1+_pad);_y1=Math.min(_h,_y1+_pad);
       var _oc=document.createElement('canvas');_oc.width=_x1-_x0;_oc.height=_y1-_y0;var _ox=_oc.getContext('2d');_ox.fillStyle='rgb('+_r0+','+_g0+','+_b0+')';_ox.fillRect(0,0,_oc.width,_oc.height);
       _ox.drawImage(cv,_x0,_y0,_x1-_x0,_y1-_y0,0,0,_x1-_x0,_y1-_y0);img=_oc.toDataURL('image/png');}
   }catch(_e){}
@@ -2635,7 +2635,7 @@ function exportPDF(){
     var mat=null;for(var mi=0;mi<MATS.length;mi++){if(MATS[mi].id===fo3.fill){mat=MATS[mi];break;}}
     var swCol=fo3.fill==='custom'?(fo3.customColor||'#6366f1'):(mat?mat.sw:'#888');
     var aLabel=fo3.areaLabel||('Area '+(i+1));
-    var matName=fo3.fill==='custom'?'Custom Color':(mat?mat.name:fo3.fill);
+    var matName=fo3.fill==='custom'?(fo3.areaDesc||'Custom Surface'):(mat?mat.name:fo3.fill);
     fillRows+='<tr><td style="padding:8px 12px;border-bottom:1px solid #f1f5f9">'
       +'<span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:'+swCol+';vertical-align:middle;margin-right:6px"></span>'
       +'<strong>'+aLabel+'</strong></td>'
@@ -2765,11 +2765,11 @@ var _cn=cname||'Customer';
     var _sf=(S.sqftOverrides&&S.sqftOverrides[_fo.id]!==undefined)?S.sqftOverrides[_fo.id]:sqFt(_fo);
     if(!_sf)_sf=0;
     var _rate=_prices[_fo.id]||0;
-    var _rowAmt=_sf*_rate;
+    var _rowAmt=Math.round(_sf*10)/10*_rate;
     _lineTotal+=_rowAmt;
     var _mat2=null;for(var mi2=0;mi2<MATS.length;mi2++){if(MATS[mi2].id===_fo.fill){_mat2=MATS[mi2];break;}}
     var _aLabel=_fo.areaLabel||('Area '+(fi2+1));
-    var _matName=_fo.fill==='custom'?'Custom Color':(_mat2?_mat2.name:_fo.fill);
+    var _matName=_fo.fill==='custom'?'Custom Surface':(_mat2?_mat2.name:_fo.fill);
     _matRows+='<tr style="border-bottom:1px solid #e5e7eb">'
       +'<td style="padding:10px 16px;font-size:10pt"><strong>'+_aLabel+'</strong>'+(_fo.areaDesc?'<br><span style="font-size:8.5pt;color:#555;font-weight:400">'+_fo.areaDesc+'</span>':'')+'</td>'
       +'<td style="padding:10px 16px;color:#6b7280;font-size:9pt">'+_matName+' &bull; '+_sf.toFixed(1)+' sqft'
@@ -2838,7 +2838,7 @@ var _cn=cname||'Customer';
     +'<p style="margin:0 0 28px 0;font-size:10pt;color:#444">This Statement of Work outlines our commitment to delivering exceptional results for your Turf project. We look forward to transforming your vision into reality. Removal rebates are subject to Water Conservancy regulation and not guaranteed by ZeroScapeTurf. This estimate is based on the information provided and is subject to change.</p>'
     +'<div style="margin-top:auto;padding-top:40px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center">'
     +'<div style="font-size:9pt;color:#888">ZeroScapeTurf &bull; Dax@zeroscapeturf.com &bull; (385) 462-7420</div>'
-    +'<span class="cust-initials" onclick="openProposalSigning()" style="display:inline-block;min-width:64px;border-bottom:2px solid #999;text-align:center;font-size:10pt;cursor:pointer;padding:4px 8px;color:#999">______</span>'
+    +'<span class="cust-initials" onclick="openProposalSigning()" style="display:inline-block;min-width:64px;border-bottom:2px solid #999;text-align:center;font-size:10pt;cursor:pointer;padding:4px 8px;color:'+(S.sigCustomer?'#15803d':'#999')+'">'+(S.sigCustomer?(S.sigCustomerInitials||'&#10003;'):'______')+'</span>'
     +'</div>'
     +'</div>';
 
@@ -2857,7 +2857,7 @@ var _cn=cname||'Customer';
     +'<p style="margin:0 0 16px 0;color:#333">The homeowner commits to remit an initial payment equivalent to <strong>50% of the total sum</strong> outlined in the provided table before the commencement of the turf installation project. The remaining balance is to be settled upon the project\'s successful completion. Any work beyond the explicitly stated Scope of Work in this Turf installation contract may incur supplementary charges. The synthetic turf system is owned by ZeroScapeTurf until paid in full and may be removed or liened if not paid as agreed. (Unless approved for Financing)</p>'
     +'<div style="margin-top:auto;padding-top:40px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center">'
     +'<div style="font-size:9pt;color:#888">ZeroScapeTurf &bull; Dax@zeroscapeturf.com &bull; (385) 462-7420</div>'
-    +'<span class="cust-initials" onclick="openProposalSigning()" style="display:inline-block;min-width:64px;border-bottom:2px solid #999;text-align:center;font-size:10pt;cursor:pointer;padding:4px 8px;color:#999">______</span>'
+    +'<span class="cust-initials" onclick="openProposalSigning()" style="display:inline-block;min-width:64px;border-bottom:2px solid #999;text-align:center;font-size:10pt;cursor:pointer;padding:4px 8px;color:'+(S.sigCustomer?'#15803d':'#999')+'">'+(S.sigCustomer?(S.sigCustomerInitials||'&#10003;'):'______')+'</span>'
     +'</div>'
     +'</div>';
 
@@ -2891,7 +2891,7 @@ var _cn=cname||'Customer';
     +'<p style="margin:0 0 0 0;font-size:9pt;color:#888"><em>This Contract shall be governed by and construed in accordance with the laws of the state of Utah.</em></p>'
     +'<div style="margin-top:auto;padding-top:24px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center">'
     +'<div style="font-size:9pt;color:#888">ZeroScapeTurf &bull; Dax@zeroscapeturf.com &bull; (385) 462-7420</div>'
-    +'<span class="cust-initials" onclick="openProposalSigning()" style="display:inline-block;min-width:64px;border-bottom:2px solid #999;text-align:center;font-size:10pt;cursor:pointer;padding:4px 8px;color:#999">______</span>'
+    +'<span class="cust-initials" onclick="openProposalSigning()" style="display:inline-block;min-width:64px;border-bottom:2px solid #999;text-align:center;font-size:10pt;cursor:pointer;padding:4px 8px;color:'+(S.sigCustomer?'#15803d':'#999')+'">'+(S.sigCustomer?(S.sigCustomerInitials||'&#10003;'):'______')+'</span>'
     +'</div>'
     +'</div>';
 
