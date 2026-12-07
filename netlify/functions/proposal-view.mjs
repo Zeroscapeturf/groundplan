@@ -5,8 +5,8 @@ const esc = (s) => JSON.stringify(s).replace(/</g, "\\u003c").split(String.fromC
 
 export default async (req) => {
   const url = new URL(req.url);
-  const fromPath = url.pathname.split("/").filter(Boolean).pop() || "";
-  const id = ((url.searchParams.get("id") || "").replace(/\/+$/, "") || fromPath).toLowerCase();
+  const cands = [url.pathname.split("/").filter(Boolean).pop() || "", (url.searchParams.get("id") || "").replace(/\/+$/, "")].map((x) => x.toLowerCase());
+  const id = cands.find((x) => UUID.test(x)) || "";
   if (!UUID.test(id)) return new Response("Not found", { status: 404 });
   const store = getStore({ name: "proposals", consistency: "strong" });
   const html = await store.get(`html/${id}`, { type: "text" });
