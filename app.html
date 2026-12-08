@@ -316,6 +316,7 @@ body{background:#111827;font-family:system-ui,-apple-system,sans-serif;overflow:
   <div id="pdf-ov" style="display:none;position:fixed;inset:0;z-index:500;flex-direction:column;background:#f3f4f6">
     <div style="display:flex;align-items:center;padding:11px 16px;background:#1f2937;flex-shrink:0;gap:10px">
       <span style="color:#fff;font-size:13px;font-weight:700;flex:1" id="pdf-ov-title">Proposal</span>
+      <button id="pdf-edit-btn" onclick="togglePDFEdit()" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer">&#9998; Edit</button>
       <button onclick="closePDFOv()" style="background:rgba(255,255,255,0.1);color:#9ca3af;border:none;border-radius:8px;padding:7px 12px;font-size:14px;cursor:pointer">&#10005;</button>
     </div>
     <div id="pdf-signed-banner" style="display:none;background:#15803d;color:#fff;padding:11px 16px;text-align:center;font-size:13px;font-weight:700;flex-shrink:0;letter-spacing:0.3px">
@@ -2738,7 +2739,8 @@ function renderExtrasList(){
 }
 
 // ── PDF Export ────────────────────────────────────────────────────────────────
-function exportPDF(){
+function exportPDF(keepEdits){
+  if(keepEdits!==true){window._editedHtml=null;window._pdfEditing=false;var _eb=document.getElementById('pdf-edit-btn');if(_eb)_eb.textContent='\u270E Edit';}
   var pname=document.getElementById('sum-pname').value||'Site Plan';
   var cname=document.getElementById('sum-cname').value||'';
   var cemail=document.getElementById('sum-cemail').value||'';
@@ -3200,7 +3202,27 @@ var _blades='<div style="position:absolute;left:0;top:0;bottom:0;width:70px;back
   closeSum();
   toast('Tap \u201cSave PDF\u201d or \u201cText\u201d to share \u2713');
 }
+function togglePDFEdit(){
+  var f=document.getElementById('pdf-frame'),d=f&&f.contentDocument,b=document.getElementById('pdf-edit-btn');
+  if(!d||!d.body){toast('Open the proposal first');return;}
+  if(!window._pdfEditing){
+    var st=d.createElement('style');st.id='gp-edit-style';
+    st.textContent='.page[contenteditable]{outline:2px dashed #16a34a;outline-offset:-6px}[contenteditable]:focus{outline:2px solid #2563eb}';
+    d.head.appendChild(st);
+    d.querySelectorAll('.page').forEach(function(p){p.setAttribute('contenteditable','true');});
+    window._pdfEditing=true;if(b)b.textContent='\u2713 Save edits';
+    toast('Tap any text to change it, then tap Save edits');
+  }else{
+    d.querySelectorAll('.page').forEach(function(p){p.removeAttribute('contenteditable');});
+    var st2=d.getElementById('gp-edit-style');if(st2)st2.remove();
+    window._editedHtml='<!DOCTYPE html>'+d.documentElement.outerHTML;
+    window._lastExportHtml=window._editedHtml;
+    window._pdfEditing=false;if(b)b.textContent='\u270E Edit';
+    toast('Edits saved \u2713 \u2014 these go out with the link and the share');
+  }
+}
 function closePDFOv(){
+  if(window._pdfEditing)togglePDFEdit();
   document.getElementById('pdf-ov').style.display='none';
   document.getElementById('pdf-signed-banner').style.display='none';
 }
@@ -3225,9 +3247,10 @@ function savePDFSigned(){
   if(frame&&frame.contentWindow)frame.contentWindow.print();
 }
 function exportPDFQuiet(){
+  if(window._editedHtml&&!S.sigCustomer){window._lastExportHtml=window._editedHtml;return;}
   // Re-build and update _lastExportHtml without re-opening the overlay
   var prevDisplay=document.getElementById('pdf-ov').style.display;
-  exportPDF();
+  exportPDF(true);
   document.getElementById('pdf-ov').style.display=prevDisplay;
 }
 async function sharePDF(){
