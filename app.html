@@ -20,6 +20,21 @@ body{background:#111827;font-family:system-ui,-apple-system,sans-serif;overflow:
 .hb.red{background:rgba(239,68,68,0.12);color:#fca5a5;border-color:rgba(239,68,68,0.3)}
 #cw{flex:1;position:relative;overflow:hidden}
 #cv{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#scale-track{position:absolute;left:8px;right:8px;bottom:86px;z-index:90;background:rgba(15,20,30,.97);border:1px solid rgba(34,197,94,.45);border-radius:16px;padding:10px 0 10px;display:none;box-shadow:0 8px 30px rgba(0,0,0,.55)}
+#scale-track .st-top{display:flex;align-items:center;justify-content:space-between;padding:0 12px 6px;color:#d1fae5;font-size:12px;gap:8px}
+#scale-track .st-top b{color:#4ade80;font-size:17px}
+#st-wrap{position:relative}
+#st-scroll{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:6px 0}
+#st-scroll::-webkit-scrollbar{display:none}
+.stn{flex:0 0 54px;scroll-snap-align:center;text-align:center;color:#6b7280;font-size:17px;font-weight:700;padding:8px 0;cursor:pointer;user-select:none}
+.stn.on{color:#fff;font-size:24px}
+.stn.maj{color:#9ca3af}
+#st-mark{position:absolute;left:50%;top:2px;bottom:2px;width:54px;margin-left:-27px;border:2px solid #22c55e;border-radius:12px;background:rgba(34,197,94,.14);pointer-events:none}
+#scale-track .st-bot{display:flex;gap:8px;padding:6px 12px 0;align-items:center}
+#scale-track button{border:none;border-radius:10px;font-weight:700;cursor:pointer;padding:10px 14px;font-size:13px}
+.st-fine{background:#1f2937;color:#e5e7eb}
+.st-ok{background:#16a34a;color:#fff;flex:1}
+.st-x{background:#374151;color:#e5e7eb}
 #toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(15,20,30,0.95);color:#d1fae5;font-size:12px;font-weight:500;padding:6px 16px;border-radius:20px;border:1px solid rgba(34,197,94,0.3);pointer-events:none;white-space:nowrap;display:none;z-index:100}
 #chain-badge{position:absolute;top:12px;right:10px;background:rgba(15,20,30,0.93);border:1px solid rgba(34,197,94,0.38);border-radius:10px;padding:5px 10px;display:none;align-items:center;gap:6px;z-index:50}
 #chain-pts{color:#86efac;font-size:11px;font-weight:700}
@@ -209,6 +224,12 @@ body{background:#111827;font-family:system-ui,-apple-system,sans-serif;overflow:
     <button class="cb cb-d" onclick="abandonChain()">Done</button>
   </div>
   <div id="hint"></div>
+  <div id="scale-track">
+    <div class="st-top"><span>Scroll to the real length of your line</span><span><b id="st-val">10</b> <b style="font-size:12px">ft</b></span></div>
+    <div id="st-wrap"><div id="st-scroll"></div><div id="st-mark"></div></div>
+    <div class="st-bot"><button class="st-fine" onclick="stFine(-0.5)">&minus; &frac12;</button><button class="st-fine" onclick="stFine(0.5)">+ &frac12;</button><button class="st-x" onclick="cancelScaleTrack()">Cancel</button><button class="st-ok" onclick="commitCal()">&#10003; Set Scale</button></div>
+    <div id="st-info" style="color:#86efac;font-size:11px;padding:6px 12px 0;text-align:center"></div>
+  </div>
   <div id="fill-ind"><div id="fill-sw"></div><span id="fill-lbl"></span><span style="color:#6b7280;font-size:9px;margin-left:2px">tap shape</span></div>
   <div id="stamp-ind"><span id="stamp-lbl"></span><span style="color:#6b7280;font-size:9px;margin-left:2px">tap to place</span></div>
   <div id="bg-bar">
@@ -1219,6 +1240,7 @@ function render(){
   ctx.save();ctx.translate(S.pan.x,S.pan.y);ctx.scale(S.scale,S.scale);
   // Only active preview and selection handles on dynamic layer
   var selObj=null;for(var oi=0;oi<S.objs.length;oi++){if(S.objs[oi].id===S.sel){selObj=S.objs[oi];break;}}
+  if(S.calLine&&S.calLine.start){drawObject(ctx,{type:'line',start:S.calLine.start,end:S.calLine.end,color:'#3b82f6',lineWidth:3},false);}
   if(S.preview){ctx.globalAlpha=0.48;drawObject(ctx,S.preview,false);ctx.globalAlpha=1;}
   // Show anchor dot for line chain start point
   if(S.tool==='line'&&S.lastLinePt&&!S.drawing){
@@ -1684,7 +1706,7 @@ function onPU(e){
   }
   if(S.phase==='cal'){
     var len=d2(S.calStart||wp,wp);
-    if(len>10){S.calLine={pxLen:len};document.getElementById('cal-px').textContent='Line: '+len.toFixed(0)+'px';document.getElementById('cal-wrap').style.display='block';document.getElementById('cal-btn').style.display='none';}
+    if(len>10){S.calLine={pxLen:len,start:S.calStart,end:wp};showScaleTrack();document.getElementById('cal-px').textContent='Line: '+len.toFixed(0)+'px';document.getElementById('cal-wrap').style.display='block';document.getElementById('cal-btn').style.display='none';}
     S.calDrawing=false;S.calStart=null;S.preview=null;S.drawing=false;S.phase='idle';return;
   }
   if(S.phase==='bg-drag'){S.drawing=false;S.phase='idle';S.bg.dragStart=null;return;}
@@ -2028,14 +2050,69 @@ function startCalPreset(ft){
   S.calMode=true;S.calDrawing=false;closeAll();updHint();
   toast('Draw a line over '+ft+' feet then tap \u2713 Set Scale');
 }
+var _stBackup=null,_stFt=10,_stBuilt=false,_stRaf=0;
+function stApply(ft,live){
+  _stFt=Math.max(0.5,ft);
+  var v=document.getElementById('st-val');if(v)v.textContent=(_stFt%1?_stFt.toFixed(1):_stFt);
+  document.querySelectorAll('#st-scroll .stn').forEach(function(n){var k=parseInt(n.dataset.ft,10);n.classList.toggle('on',k===Math.floor(_stFt+0.0001));});
+  if(S.calLine&&live){S.ppf=S.calLine.pxLen/_stFt;markDirty();try{renderSum();}catch(e){}render();}
+  var inf=document.getElementById('st-info');if(inf&&S.calLine)inf.textContent='1 ft = '+(S.calLine.pxLen/_stFt).toFixed(1)+' px \u2014 every measurement updates live';
+}
+function buildStTrack(){
+  if(_stBuilt)return;_stBuilt=true;
+  var sc=document.getElementById('st-scroll'),h='';
+  h+='<div style="flex:0 0 calc(50% - 27px)"></div>';
+  for(var i=1;i<=100;i++)h+='<div class="stn'+(i%5===0?' maj':'')+'" data-ft="'+i+'">'+i+'</div>';
+  h+='<div style="flex:0 0 calc(50% - 27px)"></div>';
+  sc.innerHTML=h;
+  sc.addEventListener('click',function(e){var n=e.target.closest('.stn');if(n)stGoto(parseInt(n.dataset.ft,10),true);});
+  sc.addEventListener('scroll',function(){
+    if(_stRaf)return;_stRaf=requestAnimationFrame(function(){_stRaf=0;
+      var ft=Math.round(sc.scrollLeft/54)+1;ft=Math.max(1,Math.min(100,ft));
+      var frac=_stFt-Math.floor(_stFt+0.0001);
+      if(Math.floor(_stFt+0.0001)!==ft)stApply(ft+(frac>=0.5?0.5:0),true);
+    });
+  },{passive:true});
+}
+function stGoto(ft,smooth){
+  var sc=document.getElementById('st-scroll');
+  sc.scrollTo({left:(ft-1)*54,behavior:smooth?'smooth':'auto'});
+  stApply(ft,true);
+}
+function stFine(d){
+  var ft=Math.max(0.5,Math.min(100.5,_stFt+d));
+  stApply(ft,true);
+}
+function showScaleTrack(){
+  buildStTrack();
+  if(_stBackup===null)_stBackup=S.ppf;
+  closeAll();
+  var guess=S._presetFt||Math.round(S.calLine.pxLen/S.ppf);
+  guess=Math.max(2,Math.min(50,guess||10));
+  document.getElementById('scale-track').style.display='block';
+  stGoto(guess,false);
+  toast('Scroll the numbers to the real length of your line');
+}
+function hideScaleTrack(){document.getElementById('scale-track').style.display='none';}
+function cancelScaleTrack(){
+  if(_stBackup!==null){S.ppf=_stBackup;_stBackup=null;}
+  S.calLine=null;S.calMode=false;S.calDrawing=false;S._presetFt=null;
+  hideScaleTrack();
+  document.getElementById('cal-wrap').style.display='none';document.getElementById('cal-btn').style.display='block';
+  markDirty();try{renderSum();}catch(e){}updHint();render();toast('Scale unchanged');
+}
 function commitCal(){
-  var ft=parseFloat(document.getElementById('cal-in').value)||(S._presetFt||0);
-  if(!S.calLine||!ft||ft<=0){toast('Draw a line first, then enter the length');return;}
-  S.ppf=S.calLine.pxLen/ft;S.calLine=null;S.calMode=false;S.calDrawing=false;S._presetFt=null;
+  var trackOpen=document.getElementById('scale-track').style.display==='block';
+  var typed=parseFloat(document.getElementById('cal-in').value);
+  var ft=trackOpen?_stFt:(typed||(S._presetFt||0));
+  if(!S.calLine||!ft||ft<=0){toast('Draw a line first, then pick its length');return;}
+  S.ppf=S.calLine.pxLen/ft;S.calLine=null;S.calMode=false;S.calDrawing=false;S._presetFt=null;_stBackup=null;
+  hideScaleTrack();
   document.getElementById('cal-wrap').style.display='none';
   document.getElementById('cal-btn').style.display='block';
   document.getElementById('cal-in').value='';
-  closeAll();toast('\u2713 Scale set \u2014 all measurements updated');updHint();render();
+  closeAll();markDirty();try{renderSum();}catch(e){}
+  toast('\u2713 Scale set to '+(ft%1?ft.toFixed(1):ft)+' ft \u2014 all measurements refreshed');updHint();render();
 }
 document.getElementById('cal-in').addEventListener('input',function(){
   var ft=parseFloat(this.value);
