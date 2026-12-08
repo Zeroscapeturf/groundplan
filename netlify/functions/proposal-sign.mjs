@@ -8,6 +8,36 @@ const cors = { "access-control-allow-origin": "*", "access-control-allow-headers
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { ...cors, "content-type": "application/json" } });
 
+const jsq = (x) => JSON.stringify(x).replace(/</g, "\\u003c");
+
+function signedCopyHtml(html, rec) {
+  const apply =
+    `<script>(function(){var s=${jsq(rec)};function a(){var sa=document.getElementById('cust-sig-area');` +
+    `if(sa)sa.innerHTML='<img src="'+s.sig+'" style="max-height:72px;max-width:100%;display:block;margin:8px 0">';` +
+    `var dd=document.getElementById('cust-sig-date-display');if(dd)dd.textContent='Date: '+s.date;` +
+    `document.querySelectorAll('.cust-initials').forEach(function(el){el.textContent=s.initials||'\\u2713';el.style.color='#15803d';el.style.fontWeight='800';el.onclick=null;});` +
+    `document.querySelectorAll('[onclick*="openProposalSigning"]').forEach(function(x){x.onclick=null;x.style.pointerEvents='none';});}` +
+    `if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',a);else a();})();<\/script>`;
+  const i = html.lastIndexOf("</body>");
+  return i < 0 ? html + apply : html.slice(0, i) + apply + html.slice(i);
+}
+
+async function uploadToGhl(name, htmlText) {
+  const fd = new FormData();
+  fd.append("file", new Blob([htmlText], { type: "text/html" }), name);
+  fd.append("name", name);
+  fd.append("hosted", "false");
+  const res = await fetch("https://services.leadconnectorhq.com/medias/upload-file", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.GHL_TOKEN}`, Version: "2021-07-28", Accept: "application/json" },
+    body: fd,
+  });
+  const t = await res.text();
+  let d = null; try { d = JSON.parse(t); } catch {}
+  if (!res.ok) throw new Error((d && (d.message || d.error)) || `HTTP ${res.status}`);
+  return (d && (d.url || (d.data && d.data.url))) || null;
+}
+
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
@@ -39,10 +69,20 @@ export default async (req) => {
         const ct = (c && c.contact) || c || {};
         name = [ct.firstName, ct.lastName].filter(Boolean).join(" ") || ct.contactName || name;
       } catch {}
+      let fileLine = "";
+      try {
+        const html = await store.get(`html/${id}`, { type: "text" });
+        const safe = String(name).replace(/[^A-Za-z0-9 ._-]/g, "").trim() || "Customer";
+        const fname = `Signed Proposal - ${safe} - ${rec.signedAt.slice(0, 10)}.html`;
+        const url = await uploadToGhl(fname, signedCopyHtml(html || "", rec));
+        fileLine = url ? `\nSigned proposal file (saved in GHL Media): ${url}` : "";
+      } catch (e) {
+        fileLine = `\n(Could not save the signed file to GHL Media: ${String(e.message || e).slice(0, 120)})`;
+      }
       try {
         await ghl(`/contacts/${g.contactId}/notes`, {
           method: "POST",
-          body: { body: `PROPOSAL SIGNED ${rec.date} (initials ${rec.initials || "n/a"})\nSigned copy: ${link}` },
+          body: { body: `PROPOSAL SIGNED ${rec.date} (initials ${rec.initials || "n/a"})\nSigned copy: ${link}${fileLine}` },
         });
       } catch {}
       try {
