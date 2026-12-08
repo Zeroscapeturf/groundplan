@@ -1,5 +1,7 @@
 import { getStore } from "@netlify/blobs";
-import { ghl, ghlConfigured } from "./ghl-lib.mjs";
+import { ghl, ghlConfigured, findContactByEmail, escHtml } from "./ghl-lib.mjs";
+
+const OWNER_EMAIL = "dax@zeroscapeturf.com";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "cache-control": "no-store" };
@@ -25,16 +27,43 @@ export default async (req) => {
     signedAt: new Date().toISOString(),
   };
   await store.set(`sig/${id}`, JSON.stringify(rec), { metadata: { signedAt: rec.signedAt } });
-  // Tell GoHighLevel (best effort) so the signed proposal is in the customer's record
+  // Tell GoHighLevel (best effort): note on the customer + email the owner the signed proposal
   try {
     const raw = await store.get(`ghl/${id}`, { type: "text" });
     if (raw && ghlConfigured()) {
       const g = JSON.parse(raw);
       const link = `${new URL(req.url).origin}/p/${id}`;
-      await ghl(`/contacts/${g.contactId}/notes`, {
-        method: "POST",
-        body: { body: `PROPOSAL SIGNED ${rec.date} (initials ${rec.initials || "n/a"})\nSigned copy: ${link}` },
-      });
+      let name = g.email || "Customer";
+      try {
+        const c = await ghl(`/contacts/${g.contactId}`);
+        const ct = (c && c.contact) || c || {};
+        name = [ct.firstName, ct.lastName].filter(Boolean).join(" ") || ct.contactName || name;
+      } catch {}
+      try {
+        await ghl(`/contacts/${g.contactId}/notes`, {
+          method: "POST",
+          body: { body: `PROPOSAL SIGNED ${rec.date} (initials ${rec.initials || "n/a"})\nSigned copy: ${link}` },
+        });
+      } catch {}
+      try {
+        let owner = await findContactByEmail(OWNER_EMAIL);
+        if (!owner) {
+          const created = await ghl("/contacts/", {
+            method: "POST",
+            body: { locationId: process.env.GHL_LOCATION_ID, firstName: "Dax", lastName: "Raymond (ZeroScape owner alerts)", email: OWNER_EMAIL },
+          });
+          owner = created.contact || created;
+        }
+        const html =
+          `<p>Good news, Dax.</p><p><b>${escHtml(name)}</b> just signed their ZeroScape Turf proposal.</p>` +
+          `<p>Signed on: ${escHtml(rec.date)}<br>Initials: ${escHtml(rec.initials || "n/a")}<br>Customer email: ${escHtml(g.email || "")}</p>` +
+          `<p><a href="${escHtml(link)}" style="background:#16a34a;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">Open the signed proposal</a></p>` +
+          `<p>Link: ${escHtml(link)}</p><p>Next: confirm the job with the customer, then create the QuickBooks customer and invoice.</p>`;
+        await ghl("/conversations/messages", {
+          method: "POST",
+          body: { type: "Email", contactId: owner.id, subject: `SIGNED: ${name} accepted their proposal`, html, message: `${name} signed their proposal. Signed copy: ${link}` },
+        });
+      } catch {}
     }
   } catch {}
   return json({ ok: true });

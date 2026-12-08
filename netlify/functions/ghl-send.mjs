@@ -80,7 +80,7 @@ export default async (req) => {
     });
 
     // 4. Remember which contact this proposal belongs to (for the signed notice)
-    await store.set(`ghl/${proposalId}`, JSON.stringify({ contactId: cid, email }));
+    await store.set(`ghl/${proposalId}`, JSON.stringify({ contactId: cid, email, name: t.customer || "" }));
 
     return json({ ok: true, sent: true, contactId: cid });
   } catch (e) {
