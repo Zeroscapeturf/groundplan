@@ -5,7 +5,7 @@ const json = (obj, status = 200) =>
 
 export default async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
-  const key = process.env.GOOGLE_MAPS_KEY;
+  const key = process.env.GOOGLE_MAPS_KEY || process.env.Google_maps_key || process.env.google_maps_key;
   if (!key) return json({ ok: false, error: "Map key not set yet. Add GOOGLE_MAPS_KEY in Netlify." }, 500);
   if (!process.env.GP_SEND_PIN) return json({ ok: false, error: "Set GP_SEND_PIN in Netlify first." }, 500);
   let b;
