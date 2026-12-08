@@ -1,4 +1,4 @@
-var CACHE = 'groundplan-v54';
+var CACHE = 'groundplan-v55';
 var FILES = ['/', '/index.html', '/app.html'];
 
 self.addEventListener('install', function(e) {
