@@ -99,10 +99,12 @@ body{background:#1c1c1c;font-family:system-ui,-apple-system,sans-serif;overflow:
 .rb:active{transform:scale(.93)}
 .rb-main{background:#9fcc3b;color:#181818;border-color:#fff;width:64px;height:64px}
 #rail #sdot{display:block;width:36px!important;height:36px!important;border-radius:50%;border:3px solid #fff;flex-shrink:0}
+#style-ico{font-size:18px;font-weight:800;letter-spacing:-2px;white-space:nowrap}
 #thick-dot{display:block;border-radius:50%;background:#f9fafb;width:6px;height:6px}
-#thick-pop{display:none;position:absolute;left:76px;top:132px;background:rgba(43,43,43,.96);border:2px solid rgba(255,255,255,.4);border-radius:30px;padding:12px 16px;align-items:center;gap:10px;color:#d1d5db;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#thick-pop{display:none;position:absolute;left:76px;top:146px;background:rgba(43,43,43,.96);border:2px solid rgba(255,255,255,.4);border-radius:30px;padding:12px 16px;align-items:center;gap:10px;color:#d1d5db;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
 #thick-pop input{width:150px;accent-color:#9fcc3b}
-@media(max-width:700px){.rb{width:54px;height:54px}.rb-main{width:58px;height:58px}#thick-pop{top:124px}#thick-pop input{width:110px}}
+@media(max-height:700px){#rail{gap:8px}#rail-items{gap:8px}.rb{width:48px;height:48px;font-size:22px}.rb-main{width:52px;height:52px}#thick-pop{top:120px}}
+@media(max-width:700px){.rb{width:54px;height:54px}.rb-main{width:58px;height:58px}#thick-pop{top:136px}#thick-pop input{width:110px}}
 #tool-bar::-webkit-scrollbar{display:none}
 #ts{display:flex;flex-direction:row;gap:4px;width:max-content;min-width:100%}
 .tb{background:rgba(255,255,255,0.05);color:#6b7280;border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:6px 10px 5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:52px;flex-shrink:0}
@@ -239,19 +241,9 @@ body{background:#1c1c1c;font-family:system-ui,-apple-system,sans-serif;overflow:
       <span class="al" id="stamp-lbl-b">Materials</span>
     </button>
     <button class="ab" onclick="doneAct()"><span class="al">&#10003; Done</span></button>
-    <div id="line-style-btns" style="display:none;gap:4px;align-items:center">
-      <button class="ab" id="ls-solid" onclick="setLineStyle('solid')" style="font-size:11px;padding:3px 8px;background:rgba(159,204,59,0.3)">&#9135; Solid</button>
-      <button class="ab" id="ls-dashed" onclick="setLineStyle('dashed')" style="font-size:11px;padding:3px 8px">&#8212; Dash</button>
-      <button class="ab" id="ls-dotted" onclick="setLineStyle('dotted')" style="font-size:11px;padding:3px 8px">&#8226;&#8226; Dot</button>
-      <span style="font-size:11px;color:#9ca3af;margin-left:2px">W:</span>
-      <input type="range" id="sw-slider" min="1" max="12" value="2" step="0.5" style="width:55px;accent-color:#9fcc3b" oninput="S.strokeWidth=+this.value">
-    </div>
-    <div id="pencil-opts" style="display:none;gap:4px;align-items:center">
-      <button class="ab" id="pcl-solid" onclick="setPencilStyle('solid')" style="font-size:11px;padding:3px 8px;background:rgba(159,204,59,0.3)">&#9135; Solid</button>
-      <button class="ab" id="pcl-dashed" onclick="setPencilStyle('dashed')" style="font-size:11px;padding:3px 8px">&#8212; Dash</button>
-      <button class="ab" id="pcl-dotted" onclick="setPencilStyle('dotted')" style="font-size:11px;padding:3px 8px">&#8226;&#8226; Dot</button>
-      <span style="font-size:11px;color:#9ca3af;margin-left:2px">W:</span>
-      <input type="range" id="pcl-slider" min="1" max="16" value="2" step="0.5" style="width:55px;accent-color:#9fcc3b" oninput="S.pencilWidth=+this.value">
+    <div id="curve-mode" style="display:none;gap:4px;align-items:center">
+      <button class="ab" id="cm-straight" onclick="setCurveMode(false)" style="font-size:12px;padding:5px 12px">&#9135; Straight</button>
+      <button class="ab" id="cm-curved" onclick="setCurveMode(true)" style="font-size:12px;padding:5px 12px">&#8764; Curved</button>
     </div>
     <div id="rot-btns" style="display:none;gap:3px;align-items:center;flex-wrap:wrap;justify-content:center">
       <button class="ab" onclick="rotatePaver(-15)" title="Rotate -15°"><span class="al">&#8630; 15°</span></button>
@@ -271,6 +263,7 @@ body{background:#1c1c1c;font-family:system-ui,-apple-system,sans-serif;overflow:
     <div id="rail-items">
       <button class="rb" onclick="togglePanel('colors')" title="Color"><span id="sdot" style="background:#1c1c1c"></span></button>
       <button class="rb" onclick="toggleThick()" title="Line thickness"><span id="thick-dot"></span></button>
+      <button class="rb" onclick="cycleStyle()" title="Line style: solid / dash / dot"><span id="style-ico">&#9135;</span></button>
       <button class="rb" onclick="undo()" title="Undo">&#8617;</button>
     </div>
     <div id="thick-pop"><span>Thin</span><input type="range" id="thick-range" min="1" max="16" step="0.5" value="2" oninput="setThick(this.value)"><span>Thick</span></div>
@@ -540,7 +533,7 @@ var S={
   ppf:40,objs:[],sel:null,hist:[],
   pan:{x:80,y:100},scale:1,vel:{x:0,y:0},rafPan:null,
   drawing:false,penDown:false,pinching:false,touchPtrs:new Map(),lastPos:null,phase:'idle',penSize:6,penSmooth:true,lineStyle:'solid',strokeWidth:2,polyPts2:[],
-  chain:[],chainCol:'#1c1c1c',chainType:'line',chainCurved:false,
+  chain:[],chainCol:'#1c1c1c',chainType:'line',chainCurved:false,curvedLine:false,curvedCurb:true,
   polyPts:[],pencilPts:[],pencilWidth:2,pencilStyle:'solid',prices:{},
   arcPhase:0,arcCenter:null,arcRx:0,
   startPt:null,preview:null,snapPt:null,downSc:null,downTime:0,
@@ -786,12 +779,12 @@ function hitForFill(o,pt){
   var pts=o.pts||[];
   if(pts.length<3||!o.closed)return hitObj(o,pt);
   // For curved shapes (penpath, curbchain, curved lineshape) densely sample the curve
-  var isCurved=o.type==='penpath'||o.type==='curbchain'||(o.type==='lineshape'&&(o.curved||(o.controls&&o.controls.some(function(c){return c!==null;}))));
+  var isCurved=o.type==='penpath'||(o.type==='curbchain'&&o.curved!==false)||(o.type==='lineshape'&&(o.curved||(o.controls&&o.controls.some(function(c){return c!==null;}))));
   if(isCurved){
     // Use expandPts which correctly samples quadratic bezier control points
     var dense=expandPts(o);
     // For curbchain/penpath use catmull-rom sampling
-    if(o.type==='curbchain'||o.type==='penpath'||o.type==='pencil'){
+    if(((o.type==='curbchain')&&o.curved!==false)||o.type==='penpath'||o.type==='pencil'){
       dense=[];var steps2=Math.max(pts.length*8,40);
       for(var si=0;si<steps2;si++){var t=si/(steps2-1)*(pts.length-1);var idx=Math.floor(t),frac=t-idx;var p0=pts[Math.max(0,idx-1)],p1=pts[idx],p2=pts[Math.min(pts.length-1,idx+1)],p3=pts[Math.min(pts.length-1,idx+2)];var t2=frac*frac,t3=t2*frac;var cxx=-.5*p0.x+1.5*p1.x-1.5*p2.x+.5*p3.x,bx=p0.x-2.5*p1.x+2*p2.x-.5*p3.x,ax=-.5*p0.x+.5*p2.x;var cyy=-.5*p0.y+1.5*p1.y-1.5*p2.y+.5*p3.y,by=p0.y-2.5*p1.y+2*p2.y-.5*p3.y,ay=-.5*p0.y+.5*p2.y;dense.push({x:cxx*t3+bx*t2+ax*frac+p1.x,y:cyy*t3+by*t2+ay*frac+p1.y});}
     }
@@ -899,7 +892,7 @@ function tracePath(ctx,o){
   var pts=o.pts||[];
   if(!pts.length)return;
   ctx.moveTo(pts[0].x,pts[0].y);
-  if(o.type==='pencil'||o.type==='penpath'||o.type==='curbchain'){catmull(pts,ctx);}
+  if(o.type==='pencil'||o.type==='penpath'||(o.type==='curbchain'&&o.curved!==false)){catmull(pts,ctx);}
   else if((o.type==='lineshape')&&o.controls){
     for(var i=1;i<pts.length;i++){var c=o.controls[i-1];if(c)ctx.quadraticCurveTo(c.cx,c.cy,pts[i].x,pts[i].y);else ctx.lineTo(pts[i].x,pts[i].y);}
     if(o.closed){var cl=o.controls[pts.length-1];if(cl)ctx.quadraticCurveTo(cl.cx,cl.cy,pts[0].x,pts[0].y);ctx.closePath();}
@@ -1094,7 +1087,7 @@ function drawObject(ctx,o,sel){
     applyDash(ctx,o.lineStyle||'solid',clw);
     var pts=o.pts||[];
     if(pts.length>1){
-      ctx.beginPath();catmull(pts,ctx);if(o.closed)ctx.closePath();ctx.stroke();
+      ctx.beginPath();if(o.curved===false){ctx.moveTo(pts[0].x,pts[0].y);for(var _pi=1;_pi<pts.length;_pi++)ctx.lineTo(pts[_pi].x,pts[_pi].y);}else catmull(pts,ctx);if(o.closed)ctx.closePath();ctx.stroke();
       for(var ci=0;ci<pts.length-1;ci++){var cm=mid(pts[ci],pts[ci+1]);pill(ctx,fmtFt(pxFt(d2(pts[ci],pts[ci+1]))),cm.x,cm.y-7,'#f9fafb','rgba(15,20,30,0.78)');}
       if(o.closed&&pts.length>1){var cml=mid(pts[pts.length-1],pts[0]);pill(ctx,fmtFt(pxFt(d2(pts[pts.length-1],pts[0]))),cml.x,cml.y-7,'#f9fafb','rgba(15,20,30,0.78)');}
       var cmc=pts[Math.floor(pts.length/2)];
@@ -1293,7 +1286,7 @@ function render(){
     var isTap=S.chainType==='tap';
     ctx.strokeStyle=isCurb?'#1c1c1c':'#474747';ctx.lineWidth=isCurb?6:(isTap?6:1.8);ctx.lineCap='round';ctx.lineJoin='round';
     ctx.beginPath();
-    if(isCurb||S.chainCurved){catmull(ch,ctx);}
+    if(isCurb?S.curvedCurb:S.curvedLine){catmull(ch,ctx);}
     else{ctx.moveTo(ch[0].x,ch[0].y);for(var cj=1;cj<ch.length;cj++)ctx.lineTo(ch[cj].x,ch[cj].y);}
     if(isTap){ctx.save();ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=12;ctx.stroke();ctx.restore();}
     ctx.stroke();
@@ -1326,7 +1319,7 @@ function render(){
       if(so.pts&&so.pts.length>1){
         ctx.save();ctx.setLineDash([5/S.scale,4/S.scale]);ctx.strokeStyle='rgba(250,204,21,0.5)';ctx.lineWidth=1.5/S.scale;
         ctx.beginPath();
-        if(so.type==='curbchain'||so.type==='pencil'||(so.type==='lineshape'&&so.curved))catmull(so.pts,ctx);
+        if((so.type==='curbchain'&&so.curved!==false)||so.type==='pencil'||(so.type==='lineshape'&&so.curved))catmull(so.pts,ctx);
         else{ctx.moveTo(so.pts[0].x,so.pts[0].y);for(var spi=1;spi<so.pts.length;spi++)ctx.lineTo(so.pts[spi].x,so.pts[spi].y);}
         if(so.closed)ctx.closePath();ctx.stroke();ctx.restore();
       }
@@ -1799,7 +1792,7 @@ function onPU(e){
       pushUndo();
       var aid=nid();
       S.objs.push({id:aid,type:'ellipse',center:S.arcCenter,rx:rx2,ry:ry2,color:S.col,lineWidth:S.strokeWidth||2,lineStyle:S.lineStyle||'solid'});
-      S.lastDrawTool='arc';setSel(aid);setTool('select');
+      S.lastDrawTool='arc';setSel(null);
       toast('Circle drawn ✓');
     }
     S.arcPhase=0;S.arcCenter=null;S.arcRx=0;S.preview=null;S.drawing=false;S.phase='idle';return;
@@ -1860,7 +1853,7 @@ function ptNearSeg(pt,a,b,thr){var dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;if(l2===
 function zoomIn(){var f=1.25,cx=cv.width/2,cy=cv.height/2;S.scale=Math.min(16,S.scale*f);S.pan={x:cx-(cx-S.pan.x)*f,y:cy-(cy-S.pan.y)*f};}
 function zoomOut(){var f=1/1.25,cx=cv.width/2,cy=cv.height/2;S.scale=Math.max(0.04,S.scale*f);S.pan={x:cx-(cx-S.pan.x)*f,y:cy-(cy-S.pan.y)*f};}
 function zoomFit(){if(!S.objs.length){S.scale=1;S.pan={x:80,y:100};return;}var xs=[],ys=[];S.objs.forEach(function(o){var b=bbox(o);xs.push(b.x0,b.x1);ys.push(b.y0,b.y1);});var pad=40,mnx=Math.min.apply(null,xs),mxx=Math.max.apply(null,xs),mny=Math.min.apply(null,ys),mxy=Math.max.apply(null,ys);S.scale=Math.min((cv.width-pad*2)/Math.max(1,mxx-mnx),(cv.height-pad*2)/Math.max(1,mxy-mny),12);S.pan={x:pad-mnx*S.scale,y:pad-mny*S.scale};}
-function setLineStyle(style){S.lineStyle=style;['solid','dashed','dotted'].forEach(function(s){var b=document.getElementById('ls-'+s);if(b)b.style.background=s===style?'rgba(159,204,59,0.3)':'';});if(S.sel){for(var i=0;i<S.objs.length;i++){if(S.objs[i].id===S.sel){pushUndo();S.objs[i]=JSON.parse(JSON.stringify(S.objs[i]));S.objs[i].lineStyle=style;break;}}}}
+function setLineStyle(style){S.lineStyle=style;var _si=document.getElementById('style-ico');if(_si)_si.innerHTML=_STYI[style]||'';['solid','dashed','dotted'].forEach(function(s){var b=document.getElementById('ls-'+s);if(b)b.style.background=s===style?'rgba(159,204,59,0.3)':'';});if(S.sel&&S.tool==='select'){for(var i=0;i<S.objs.length;i++){if(S.objs[i].id===S.sel){pushUndo();S.objs[i]=JSON.parse(JSON.stringify(S.objs[i]));S.objs[i].lineStyle=style;break;}}}}
 function setPencilStyle(style){S.pencilStyle=style;['solid','dashed','dotted'].forEach(function(s){var b=document.getElementById('pcl-'+s);if(b)b.style.background=s===style?'rgba(159,204,59,0.3)':'';});if(S.sel){for(var i=0;i<S.objs.length;i++){if(S.objs[i].id===S.sel&&S.objs[i].type==='pencil'){pushUndo();S.objs[i]=JSON.parse(JSON.stringify(S.objs[i]));S.objs[i].lineStyle=style;S.objs[i].lineWidth=S.pencilWidth||2;break;}}}render();}
 function openSignModal(){
   var m=document.getElementById('sig-modal');
@@ -1930,14 +1923,14 @@ function commitChain(closed){
     var t=S.chainType==='curbing'?'curbchain':'lineshape';
     var npts=S.chain.length;
     var newId=nid();
-    S.objs.push({id:newId,type:t,pts:S.chain.slice(),closed:closed,curved:S.chainType==='curbing',controls:new Array(closed?npts:npts-1).fill(null),color:S.col,lineWidth:S.chainType==='curbing'?(S.strokeWidth||4):(S.chainType==='tap'?Math.max(S.strokeWidth||2,6):(S.strokeWidth||2)),tap:S.chainType==='tap',lineStyle:S.lineStyle||'solid'});
+    S.objs.push({id:newId,type:t,pts:S.chain.slice(),closed:closed,curved:(S.chainType==='curbing'?!!S.curvedCurb:(S.chainType==='line'?!!S.curvedLine:false)),controls:new Array(closed?npts:npts-1).fill(null),color:S.col,lineWidth:S.chainType==='curbing'?(S.strokeWidth||4):(S.chainType==='tap'?Math.max(S.strokeWidth||2,6):(S.strokeWidth||2)),tap:S.chainType==='tap',lineStyle:S.lineStyle||'solid'});
     if(closed)toast(S.chainType==='curbing'?'Curbing placed \u2713':'Shape closed \u2713 \u2014 drag orange handles to curve segments');
     else if(!closed&&S.chainType==='tap')toast('Shape open \u2713 \u2014 drag orange handles to curve segments');
     else toast('Line drawn \u2713 \u2014 drag orange dots to curve it');
     setSel(newId);
     var _ct=S.chainType;
     S.chain=[];S.preview=null;S.phase='idle';S.drawing=false;
-    if(_ct==='tap'||_ct==='curbing'||(_ct==='line'&&closed)){setTool('select');return;}
+    if(_ct!=='line')setSel(null);
   }
   S.chain=[];S.preview=null;S.phase='idle';
 }
@@ -1964,16 +1957,18 @@ setInterval(function(){
   }catch(ex){}
 },15000);
 
-function toggleCurve(){
-  if(S.chainType==='curbing')return; // curbing is always curved
-  S.chainCurved=!S.chainCurved;
-  var btn=document.getElementById('curve-toggle');
-  if(btn){
-    btn.style.background=S.chainCurved?'rgba(159,204,59,0.25)':'rgba(255,255,255,0.07)';
-    btn.style.color=S.chainCurved?'#cfe98f':'#6b7280';
-    btn.textContent=S.chainCurved?'∼ Curved':'— Straight';
-  }
+function setCurveMode(curved){
+  if(S.tool==='curbing')S.curvedCurb=curved;else S.curvedLine=curved;
+  updCurveBtns();
 }
+function updCurveBtns(){
+  var w=document.getElementById('curve-mode');if(!w)return;
+  var show=S.tool==='line'||S.tool==='curbing';w.style.display=show?'flex':'none';
+  var c=S.tool==='curbing'?S.curvedCurb:S.curvedLine;
+  var bs=document.getElementById('cm-straight'),bc=document.getElementById('cm-curved');
+  if(bs)bs.style.background=c?'':'rgba(159,204,59,0.3)';if(bc)bc.style.background=c?'rgba(159,204,59,0.3)':'';
+}
+function toggleCurve(){setCurveMode(!(S.tool==='curbing'?S.curvedCurb:S.curvedLine));}
 function updChain(){
   var b=document.getElementById('chain-badge');
   if((S.tool==='line'||S.tool==='curbing'||S.tool==='tap')&&S.chain.length>0){
@@ -1991,7 +1986,7 @@ function setTool(t){
   setSel(null);closeAll();
   document.querySelectorAll('.tb').forEach(function(b){b.classList.toggle('on',b.dataset.tool===t);});
   cv.style.cursor=t==='select'?'default':t==='pan'?'grab':t==='fill'?'cell':t==='stamp'?'copy':t==='label'?'text':t==='pen'?'crosshair':'crosshair';
-  updHint();updFill();updStamp();updChain();
+  updHint();updFill();updStamp();updChain();updCurveBtns();
 
   var penOpts=document.getElementById('pen-opts');if(penOpts)penOpts.style.display=(t==='pen')?'flex':'none';
   var pclOpts=document.getElementById('pencil-opts');if(pclOpts)pclOpts.style.display=(t==='pencil')?'flex':'none';
@@ -2032,7 +2027,7 @@ function setCol(c){
   var cw=document.getElementById('col-wheel');if(cw&&c.length===7)cw.value=c;
   var sw=document.getElementById('col-wheel-sw');if(sw)sw.style.background=c;
   document.querySelectorAll('.cdot').forEach(function(b){b.style.borderWidth=b.dataset.col===c?'3px':'2px';b.style.borderColor=b.dataset.col===c?'#facc15':'rgba(255,255,255,0.15)';});
-  if(S.sel){for(var i=0;i<S.objs.length;i++){if(S.objs[i].id===S.sel){S.objs[i]=JSON.parse(JSON.stringify(S.objs[i]));S.objs[i].color=c;break;}}}
+  if(S.sel&&S.tool==='select'){for(var i=0;i<S.objs.length;i++){if(S.objs[i].id===S.sel){S.objs[i]=JSON.parse(JSON.stringify(S.objs[i]));S.objs[i].color=c;break;}}}
   closeAll();
 }
 function setCustomFillColor(c){
@@ -2090,9 +2085,17 @@ function togglePanel(n){
   }
 }
 
+
+var _STY=['solid','dashed','dotted'],_STYI={solid:'&#9472;&#9472;',dashed:'&#8211; &#8211;',dotted:'&#183;&#183;&#183;&#183;'};
+function cycleStyle(){
+  var cur=S.lineStyle||'solid';var nx=_STY[(_STY.indexOf(cur)+1)%3];
+  setLineStyle(nx);S.pencilStyle=nx;
+  var e=document.getElementById('style-ico');if(e){e.innerHTML=_STYI[nx];}
+  toast('Line style: '+(nx==='dashed'?'dash':nx==='dotted'?'dot':'solid'));
+}
 function toggleRail(){var r=document.getElementById('rail');r.classList.toggle('closed');var c=r.classList.contains('closed');document.getElementById('rail-toggle').innerHTML=c?'&#9881;':'&#10005;';document.getElementById('thick-pop').style.display='none';}
 function toggleThick(){var p=document.getElementById('thick-pop');p.style.display=p.style.display==='flex'?'none':'flex';var w=S.strokeWidth||2;document.getElementById('thick-range').value=w;}
-function setThick(v){v=+v;S.strokeWidth=v;S.pencilWidth=v;var d=document.getElementById('thick-dot');var sz=Math.round(4+v*2.2);d.style.width=sz+'px';d.style.height=sz+'px';var a=document.getElementById('sw-slider');if(a)a.value=Math.min(12,v);var b=document.getElementById('pcl-slider');if(b)b.value=v;}
+function setThick(v){v=+v;S.strokeWidth=v;S.pencilWidth=v;if(S.sel&&S.tool==='select'){for(var i=0;i<S.objs.length;i++){if(S.objs[i].id===S.sel&&S.objs[i].type!=='stamp'){S.objs[i]=JSON.parse(JSON.stringify(S.objs[i]));S.objs[i].lineWidth=v;break;}}}var d=document.getElementById('thick-dot');var sz=Math.round(4+v*2.2);d.style.width=sz+'px';d.style.height=sz+'px';var a=document.getElementById('sw-slider');if(a)a.value=Math.min(12,v);var b=document.getElementById('pcl-slider');if(b)b.value=v;}
 document.addEventListener('DOMContentLoaded',function(){setThick(S.strokeWidth||2);});
 function closeAll(){
   document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('open');});
@@ -2376,7 +2379,6 @@ function confirmLabel(){
   pushUndo();
   S.objs.push({id:nid(),type:'labelarrow',text:txt,tail:tail,head:head,color:'#f9fafb'});
   S.labelStart=null;
-  setTool('select');
   toast('Label placed — drag to reposition ✓');
 }
 document.getElementById('label-input').addEventListener('keydown',function(e){
