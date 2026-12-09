@@ -1581,7 +1581,22 @@ function onPD(e){
 
   // Line — each drag appends a segment to one growing connected lineshape
   if(S.tool==='line'){
-    if(S.chain.length===0){var _ls0=snapPt(wp);S.chain=[_ls0];S.chainType='line';}
+    // grab the orange curve handle / end dots of the line just drawn
+    var _so=S.sel?getObjById(S.sel):null;
+    if(_so&&_so.type==='lineshape'&&_so.pts){
+      var _lp=_so.pts,_ns=_lp.length-(_so.closed?0:1),_hr=18/S.scale;
+      for(var _ci=0;_ci<_ns;_ci++){
+        var _a=_lp[_ci],_b=_ci<_lp.length-1?_lp[_ci+1]:_lp[0],_cc=_so.controls&&_so.controls[_ci];
+        var _hx=_cc?_cc.cx:(_a.x+_b.x)/2,_hy=_cc?_cc.cy:(_a.y+_b.y)/2;
+        if(Math.hypot(wp.x-_hx,wp.y-_hy)<_hr){pushUndo();S.drawing=true;S.phase='curve-drag';S.moveId=S.sel;S.curveHandleIdx=_ci;return;}
+      }
+      var _vp=vtxPts(_so),_vr=14/S.scale;
+      for(var _vi=0;_vi<_vp.length;_vi++){
+        if(d2(wp,_vp[_vi])<_vr){pushUndo();S.drawing=true;S.phase='vtx-drag';S.moveId=S.sel;S.vertexIdx=_vi;return;}
+      }
+    }
+    setSel(null);
+    S.chain=[snapPt(wp)];S.chainType='line';
     S.drawing=true;S.phase='drawing';
     return;
   }
@@ -1733,20 +1748,13 @@ function onPU(e){
   if(S.phase==='bg-drag'){S.drawing=false;S.phase='idle';S.bg.dragStart=null;return;}
   if(S.phase==='curve-drag'){S.drawing=false;S.phase='idle';S.moveId=null;S.curveHandleIdx=-1;_sGen++;return;}
   if(S.phase==='dragging'||S.phase==='vtx-drag'){S.drawing=false;S.phase='idle';S.moveId=null;S.moveOffs=null;S.vertexIdx=-1;return;}
-  // Line: append segment to chain; close when endpoint meets chain start
+  // Line: one drag = one single line (curve it afterwards with the orange handle)
   if(S.tool==='line'&&S.chain.length>0&&S.phase==='drawing'){
     var ep=snapPt(wp);
-    var last=S.chain[S.chain.length-1];
-    if(d2(last,ep)<6/S.scale){S.snapPt=null;S.drawing=false;S.phase='idle';return;}
-    // Close if endpoint lands near the first chain point (≥2 segments drawn)
-    if(S.chain.length>=3&&d2(ep,S.chain[0])<30/S.scale){
-      S.chain.push({x:S.chain[0].x,y:S.chain[0].y});
-      commitChain(true);S.lastLinePt=null;S.snapPt=null;return;
-    }
-    S.chain.push(ep);
-    S.lastLinePt=ep;
     S.snapPt=null;S.drawing=false;S.phase='idle';
-    updChain();return;
+    if(d2(S.chain[0],ep)<6/S.scale){S.chain=[];updChain();return;}
+    S.chain.push(ep);S.lastLinePt=null;
+    commitChain(false);updChain();return;
   }
   // Curbing: freehand commit
   if(S.tool==='curbing'&&S.chain.length>0&&S.phase==='drawing'){
@@ -1901,7 +1909,7 @@ function commitChain(closed){
     S.objs.push({id:newId,type:t,pts:S.chain.slice(),closed:closed,curved:S.chainType==='curbing',controls:new Array(closed?npts:npts-1).fill(null),color:S.col,lineWidth:S.chainType==='curbing'?(S.strokeWidth||4):(S.strokeWidth||2),lineStyle:S.lineStyle||'solid'});
     if(closed)toast(S.chainType==='curbing'?'Curbing placed \u2713':'Shape closed \u2713 \u2014 drag orange handles to curve segments');
     else if(!closed&&S.chainType==='tap')toast('Shape open \u2713 \u2014 drag orange handles to curve segments');
-    else toast('Line drawn \u2713 \u2014 drag orange handles to curve segments');
+    else toast('Line drawn \u2713 \u2014 drag the orange dot to curve it');
     setSel(newId);
     var _ct=S.chainType;
     S.chain=[];S.preview=null;S.phase='idle';S.drawing=false;
@@ -1944,7 +1952,7 @@ function toggleCurve(){
 }
 function updChain(){
   var b=document.getElementById('chain-badge');
-  if((S.tool==='line'||S.tool==='curbing'||S.tool==='tap')&&S.chain.length>0){
+  if((S.tool==='curbing'||S.tool==='tap')&&S.chain.length>0){
     b.style.display='flex';
     document.getElementById('chain-pts').textContent=S.chain.length+' pts';
     var ct=document.getElementById('curve-toggle');
