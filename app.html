@@ -89,6 +89,9 @@ body{background:#1c1c1c;font-family:system-ui,-apple-system,sans-serif;overflow:
 #cal-rs{color:#5a5a5a;font-size:10px;margin-top:4px}
 /* Tool strip (top, below header) - scrollable row */
 #tool-bar{background:#1c1c1c;border-bottom:1px solid rgba(255,255,255,0.08);padding:4px 6px;flex-shrink:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#tool-menu{position:fixed;z-index:100000;display:none;flex-direction:column;gap:3px;padding:6px;background:#2b2b2b;border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.55);min-width:130px}
+.tm{display:flex;flex-direction:row;align-items:center;gap:10px;background:rgba(255,255,255,0.05);color:#d1d5db;border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:9px 12px;cursor:pointer;font-size:13px}
+.tm .ti{font-size:16px;width:20px;text-align:center}.tm.on{background:rgba(159,204,59,0.16);color:#cfe98f;border-color:rgba(159,204,59,0.55)}
 #tool-bar::-webkit-scrollbar{display:none}
 #ts{display:flex;flex-direction:row;gap:4px;width:max-content;min-width:100%}
 .tb{background:rgba(255,255,255,0.05);color:#6b7280;border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:6px 10px 5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:52px;flex-shrink:0}
@@ -3382,13 +3385,51 @@ async function sharePDF(){
 // ── Build UI ──────────────────────────────────────────────────────────────────
 (function(){
   var ts=document.getElementById('ts');
-  for(var i=0;i<TOOLS.length;i++){
-    var t=TOOLS[i];
-    var b=document.createElement('button');b.className='tb'+(t.id===S.tool?' on':'');b.dataset.tool=t.id;
+  var TBY={};TOOLS.forEach(function(t){TBY[t.id]=t;});
+  window._TGROUPS=[
+    {tools:['select']},{tools:['pan']},
+    {id:'draw',icon:'&#9999;',lbl:'Draw',tools:['line','tap','curbing','arc','rect','pencil','pen']},
+    {id:'fillp',icon:'&#129699;',lbl:'Fill',tools:['fill','stamp']},
+    {id:'meas',icon:'&#8703;',lbl:'Measure',tools:['measure','dimension','label']},
+    {tools:['eraser']}
+  ];
+  function mkBtn(t,cls){
+    var b=document.createElement('button');b.className=cls+(t.id===S.tool?' on':'');b.dataset.tool=t.id;
     b.innerHTML='<span class="ti">'+t.icon+'</span><span class="tl">'+t.lbl+'</span>';
-    b.onclick=(function(tid){return function(){setTool(tid);};})(t.id);
-    ts.appendChild(b);
+    b.onclick=(function(tid){return function(){closeToolMenu();setTool(tid);};})(t.id);
+    return b;
   }
+  _TGROUPS.forEach(function(g){
+    if(!g.id){ts.appendChild(mkBtn(TBY[g.tools[0]],'tb'));return;}
+    var b=document.createElement('button');b.className='tb tg';b.dataset.group=g.id;
+    b.innerHTML='<span class="ti">'+g.icon+'</span><span class="tl">'+g.lbl+' &#9662;</span>';
+    b.onclick=function(ev){ev.stopPropagation();toggleToolMenu(g,b);};
+    g.btn=b;ts.appendChild(b);
+  });
+  var ub=document.createElement('button');ub.className='tb';ub.innerHTML='<span class="ti">&#8617;</span><span class="tl">Undo</span>';
+  ub.onclick=function(){undo();};ts.appendChild(ub);
+  var tm=document.createElement('div');tm.id='tool-menu';document.body.appendChild(tm);
+  window.closeToolMenu=function(){tm.style.display='none';tm.dataset.g='';};
+  window.toggleToolMenu=function(g,btn){
+    if(tm.style.display==='flex'&&tm.dataset.g===g.id){closeToolMenu();return;}
+    tm.innerHTML='';tm.dataset.g=g.id;
+    g.tools.forEach(function(id){tm.appendChild(mkBtn(TBY[id],'tm'));});
+    var r=btn.getBoundingClientRect();tm.style.display='flex';
+    var w=tm.offsetWidth;tm.style.left=Math.max(6,Math.min(r.left,window.innerWidth-w-6))+'px';tm.style.top=(r.bottom+4)+'px';
+    updGroups();
+  };
+  window.updGroups=function(){
+    _TGROUPS.forEach(function(g){
+      if(!g.id)return;var cur=g.tools.indexOf(S.tool)>=0;
+      g.btn.classList.toggle('on',cur);
+      var t=TBY[cur?S.tool:g.tools[0]];
+      g.btn.innerHTML='<span class="ti">'+(cur?t.icon:g.icon)+'</span><span class="tl">'+(cur?t.lbl:g.lbl)+' &#9662;</span>';
+    });
+    document.querySelectorAll('#tool-menu .tm').forEach(function(b){b.classList.toggle('on',b.dataset.tool===S.tool);});
+  };
+  document.addEventListener('pointerdown',function(e){if(tm.style.display==='flex'&&!tm.contains(e.target)&&!e.target.closest('.tg'))closeToolMenu();},true);
+  window.addEventListener('load',function(){var _st=window.setTool;window.setTool=function(t){_st(t);updGroups();};updGroups();});
+  updGroups();
   var mg=document.getElementById('mg');
   for(var i=0;i<MATS.length;i++){
     var m=MATS[i];
