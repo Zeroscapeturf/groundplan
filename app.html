@@ -1102,12 +1102,13 @@ function drawObject(ctx,o,sel){
       else ctx.lineTo(lpts[li].x,lpts[li].y);
     }
     if(o.closed){var lc0=o.controls&&o.controls[lpts.length-1];if(lc0)ctx.quadraticCurveTo(lc0.cx,lc0.cy,lpts[0].x,lpts[0].y);else ctx.closePath();}
+    if(o.tap){ctx.save();ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=(o.lineWidth||4)+4;ctx.lineJoin='round';ctx.lineCap='round';ctx.setLineDash([]);ctx.stroke();ctx.restore();}
     ctx.stroke();
     // Segment length pills (straight segments only)
     for(var li2=0;li2<lpts.length-1;li2++){if(!(o.controls&&o.controls[li2])){var lm=mid(lpts[li2],lpts[li2+1]);pill(ctx,fmtFt(pxFt(d2(lpts[li2],lpts[li2+1]))),lm.x,lm.y-5,'#f9fafb','rgba(15,20,30,0.8)');}}
     // Endpoint dots
-    lpts.forEach(function(p,i){ctx.beginPath();ctx.arc(p.x,p.y,i===0?5:3.5,0,Math.PI*2);ctx.fillStyle=i===0&&!o.closed?'#9fcc3b':sc;ctx.fill();});
-    if(o.closed){ctx.beginPath();ctx.arc(lpts[0].x,lpts[0].y,5,0,Math.PI*2);ctx.fillStyle='#9fcc3b';ctx.fill();}
+    lpts.forEach(function(p,i){var _r=o.tap?(i===0?10:8):(i===0?5:3.5);ctx.beginPath();ctx.arc(p.x,p.y,_r,0,Math.PI*2);ctx.fillStyle=i===0&&!o.closed?'#9fcc3b':sc;ctx.fill();if(o.tap){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();}});
+    if(o.closed){ctx.beginPath();ctx.arc(lpts[0].x,lpts[0].y,o.tap?10:5,0,Math.PI*2);ctx.fillStyle='#9fcc3b';ctx.fill();if(o.tap){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();}}
     if(o.closed)shapeLabel(ctx,o);
     // Curve handles when selected
     if(sel&&lpts.length>=2){
@@ -1273,13 +1274,15 @@ function render(){
   var ch=S.chain;
   if(ch.length>0&&(S.tool==='line'||S.tool==='curbing'||S.tool==='tap')){
     var isCurb=S.chainType==='curbing';
-    ctx.strokeStyle=isCurb?'#1c1c1c':'#474747';ctx.lineWidth=isCurb?6:1.8;ctx.lineCap='round';ctx.lineJoin='round';
+    var isTap=S.chainType==='tap';
+    ctx.strokeStyle=isCurb?'#1c1c1c':'#474747';ctx.lineWidth=isCurb?6:(isTap?4:1.8);ctx.lineCap='round';ctx.lineJoin='round';
     ctx.beginPath();
     if(isCurb||S.chainCurved){catmull(ch,ctx);}
     else{ctx.moveTo(ch[0].x,ch[0].y);for(var cj=1;cj<ch.length;cj++)ctx.lineTo(ch[cj].x,ch[cj].y);}
+    if(isTap){ctx.save();ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=8;ctx.stroke();ctx.restore();}
     ctx.stroke();
     for(var ci=0;ci<ch.length-1;ci++){var cm=mid(ch[ci],ch[ci+1]);pill(ctx,fmtFt(pxFt(d2(ch[ci],ch[ci+1]))),cm.x,cm.y-(isCurb?14:5),'#f9fafb','rgba(15,20,30,0.8)');}
-    ch.forEach(function(p,idx){ctx.beginPath();ctx.arc(p.x,p.y,idx===0?5.5:4,0,Math.PI*2);ctx.fillStyle=idx===0?(isCurb?'#f97316':'#9fcc3b'):'#1c1c1c';ctx.fill();});
+    ch.forEach(function(p,idx){ctx.beginPath();ctx.arc(p.x,p.y,isTap?(idx===0?10:8):(idx===0?5.5:4),0,Math.PI*2);ctx.fillStyle=idx===0?(isCurb?'#f97316':'#9fcc3b'):'#1c1c1c';ctx.fill();if(isTap){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();}});
     if(isCurb&&ch.length>0){var cmc2=ch[Math.floor(ch.length/2)];pill(ctx,'CONCRETE CURBING',cmc2.x,cmc2.y-22,'#f9fafb','rgba(15,20,30,0.9)');}
     if(S.snapPt&&ch.length>0){
       var cl=ch[ch.length-1];
@@ -1582,7 +1585,7 @@ function onPD(e){
   // Line — each drag appends a segment to one growing connected lineshape
   if(S.tool==='line'){
     // grab the orange curve handle / end dots of the line just drawn
-    var _so=S.sel?getObjById(S.sel):null;
+    var _so=(S.sel&&S.chain.length===0)?getObjById(S.sel):null;
     if(_so&&_so.type==='lineshape'&&_so.pts){
       var _lp=_so.pts,_ns=_lp.length-(_so.closed?0:1),_hr=18/S.scale;
       for(var _ci=0;_ci<_ns;_ci++){
@@ -1595,8 +1598,7 @@ function onPD(e){
         if(d2(wp,_vp[_vi])<_vr){pushUndo();S.drawing=true;S.phase='vtx-drag';S.moveId=S.sel;S.vertexIdx=_vi;return;}
       }
     }
-    setSel(null);
-    S.chain=[snapPt(wp)];S.chainType='line';
+    if(S.chain.length===0){setSel(null);S.chain=[snapPt(wp)];S.chainType='line';}
     S.drawing=true;S.phase='drawing';
     return;
   }
@@ -1748,13 +1750,19 @@ function onPU(e){
   if(S.phase==='bg-drag'){S.drawing=false;S.phase='idle';S.bg.dragStart=null;return;}
   if(S.phase==='curve-drag'){S.drawing=false;S.phase='idle';S.moveId=null;S.curveHandleIdx=-1;_sGen++;return;}
   if(S.phase==='dragging'||S.phase==='vtx-drag'){S.drawing=false;S.phase='idle';S.moveId=null;S.moveOffs=null;S.vertexIdx=-1;return;}
-  // Line: one drag = one single line (curve it afterwards with the orange handle)
+  // Line: each drag adds a segment to the connected chain; press Done (or Enter) to finish, tap the green start dot to close
   if(S.tool==='line'&&S.chain.length>0&&S.phase==='drawing'){
     var ep=snapPt(wp);
+    var last=S.chain[S.chain.length-1];
+    if(d2(last,ep)<6/S.scale){S.snapPt=null;S.drawing=false;S.phase='idle';return;}
+    if(S.chain.length>=3&&d2(ep,S.chain[0])<30/S.scale){
+      S.chain.push({x:S.chain[0].x,y:S.chain[0].y});
+      commitChain(true);S.lastLinePt=null;S.snapPt=null;return;
+    }
+    S.chain.push(ep);
+    S.lastLinePt=ep;
     S.snapPt=null;S.drawing=false;S.phase='idle';
-    if(d2(S.chain[0],ep)<6/S.scale){S.chain=[];updChain();return;}
-    S.chain.push(ep);S.lastLinePt=null;
-    commitChain(false);updChain();return;
+    updChain();return;
   }
   // Curbing: freehand commit
   if(S.tool==='curbing'&&S.chain.length>0&&S.phase==='drawing'){
@@ -1906,10 +1914,10 @@ function commitChain(closed){
     var t=S.chainType==='curbing'?'curbchain':'lineshape';
     var npts=S.chain.length;
     var newId=nid();
-    S.objs.push({id:newId,type:t,pts:S.chain.slice(),closed:closed,curved:S.chainType==='curbing',controls:new Array(closed?npts:npts-1).fill(null),color:S.col,lineWidth:S.chainType==='curbing'?(S.strokeWidth||4):(S.strokeWidth||2),lineStyle:S.lineStyle||'solid'});
+    S.objs.push({id:newId,type:t,pts:S.chain.slice(),closed:closed,curved:S.chainType==='curbing',controls:new Array(closed?npts:npts-1).fill(null),color:S.col,lineWidth:S.chainType==='curbing'?(S.strokeWidth||4):(S.chainType==='tap'?Math.max(S.strokeWidth||2,4):(S.strokeWidth||2)),tap:S.chainType==='tap',lineStyle:S.lineStyle||'solid'});
     if(closed)toast(S.chainType==='curbing'?'Curbing placed \u2713':'Shape closed \u2713 \u2014 drag orange handles to curve segments');
     else if(!closed&&S.chainType==='tap')toast('Shape open \u2713 \u2014 drag orange handles to curve segments');
-    else toast('Line drawn \u2713 \u2014 drag the orange dot to curve it');
+    else toast('Line drawn \u2713 \u2014 drag orange dots to curve it');
     setSel(newId);
     var _ct=S.chainType;
     S.chain=[];S.preview=null;S.phase='idle';S.drawing=false;
@@ -1952,7 +1960,7 @@ function toggleCurve(){
 }
 function updChain(){
   var b=document.getElementById('chain-badge');
-  if((S.tool==='curbing'||S.tool==='tap')&&S.chain.length>0){
+  if((S.tool==='line'||S.tool==='curbing'||S.tool==='tap')&&S.chain.length>0){
     b.style.display='flex';
     document.getElementById('chain-pts').textContent=S.chain.length+' pts';
     var ct=document.getElementById('curve-toggle');
