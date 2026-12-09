@@ -92,6 +92,17 @@ body{background:#1c1c1c;font-family:system-ui,-apple-system,sans-serif;overflow:
 #tool-menu{position:fixed;z-index:100000;display:none;flex-direction:column;gap:3px;padding:6px;background:#2b2b2b;border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.55);min-width:130px}
 .tm{display:flex;flex-direction:row;align-items:center;gap:10px;background:rgba(255,255,255,0.05);color:#d1d5db;border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:9px 12px;cursor:pointer;font-size:13px}
 .tm .ti{font-size:16px;width:20px;text-align:center}.tm.on{background:rgba(159,204,59,0.16);color:#cfe98f;border-color:rgba(159,204,59,0.55)}
+#rail{position:absolute;left:10px;top:12px;z-index:30;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+#rail-items{display:flex;flex-direction:column;gap:12px;transition:opacity .15s,transform .15s}
+#rail.closed #rail-items{opacity:0;pointer-events:none;transform:translateX(-14px);position:absolute;visibility:hidden}
+.rb{width:60px;height:60px;border-radius:50%;background:rgba(43,43,43,.94);border:3px solid rgba(255,255,255,.85);color:#f9fafb;font-size:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.5);padding:0;-webkit-tap-highlight-color:transparent}
+.rb:active{transform:scale(.93)}
+.rb-main{background:#9fcc3b;color:#181818;border-color:#fff;width:64px;height:64px}
+#rail #sdot{display:block;width:36px!important;height:36px!important;border-radius:50%;border:3px solid #fff;flex-shrink:0}
+#thick-dot{display:block;border-radius:50%;background:#f9fafb;width:6px;height:6px}
+#thick-pop{display:none;position:absolute;left:76px;top:132px;background:rgba(43,43,43,.96);border:2px solid rgba(255,255,255,.4);border-radius:30px;padding:12px 16px;align-items:center;gap:10px;color:#d1d5db;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#thick-pop input{width:150px;accent-color:#9fcc3b}
+@media(max-width:700px){.rb{width:54px;height:54px}.rb-main{width:58px;height:58px}#thick-pop{top:124px}#thick-pop input{width:110px}}
 #tool-bar::-webkit-scrollbar{display:none}
 #ts{display:flex;flex-direction:row;gap:4px;width:max-content;min-width:100%}
 .tb{background:rgba(255,255,255,0.05);color:#6b7280;border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:6px 10px 5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:52px;flex-shrink:0}
@@ -100,7 +111,7 @@ body{background:#1c1c1c;font-family:system-ui,-apple-system,sans-serif;overflow:
 .ti{font-size:16px;line-height:1}
 .tl{font-size:8px;letter-spacing:.3px;text-transform:uppercase;font-weight:700;text-align:center;line-height:1.2;white-space:nowrap}
 /* Bottom aux strip */
-#tb{background:#2b2b2b;border-top:1px solid rgba(255,255,255,0.08);padding:5px 6px 7px;flex-shrink:0;box-shadow:0 -1px 18px rgba(0,0,0,0.35)}
+#tb{background:#2b2b2b;border-bottom:1px solid rgba(255,255,255,0.08);padding:5px 6px;flex-shrink:0}
 #aux{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
 .ab{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:5px 10px;cursor:pointer}
 .ab:active{opacity:0.75}
@@ -155,7 +166,7 @@ body{background:#1c1c1c;font-family:system-ui,-apple-system,sans-serif;overflow:
 /* ── iPhone responsive overrides ─────────────────────────────────────────── */
 /* Safe area for notch/home bar */
 #hdr{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
-#tb{padding-bottom:max(7px,env(safe-area-inset-bottom))}
+
 #tool-bar{padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
 
 /* iPhone small screen: shrink header buttons, icon-only mode */
@@ -217,11 +228,53 @@ body{background:#1c1c1c;font-family:system-ui,-apple-system,sans-serif;overflow:
   </div>
 </div>
 <div id="tool-bar"><div id="ts"></div></div>
+<div id="tb">
+  <div id="aux">
+    <button class="ab" id="mat-ab" onclick="togglePanel('materials')">
+      <div id="mdot" style="background:#bfe35f"></div>
+      <span class="al" id="mat-lbl">ZeroBlade</span>
+    </button>
+    <button class="ab" onclick="togglePanel('stamps')">
+      <span style="font-size:12px">&#127796;</span>
+      <span class="al" id="stamp-lbl-b">Materials</span>
+    </button>
+    <button class="ab" onclick="doneAct()"><span class="al">&#10003; Done</span></button>
+    <div id="line-style-btns" style="display:none;gap:4px;align-items:center">
+      <button class="ab" id="ls-solid" onclick="setLineStyle('solid')" style="font-size:11px;padding:3px 8px;background:rgba(159,204,59,0.3)">&#9135; Solid</button>
+      <button class="ab" id="ls-dashed" onclick="setLineStyle('dashed')" style="font-size:11px;padding:3px 8px">&#8212; Dash</button>
+      <button class="ab" id="ls-dotted" onclick="setLineStyle('dotted')" style="font-size:11px;padding:3px 8px">&#8226;&#8226; Dot</button>
+      <span style="font-size:11px;color:#9ca3af;margin-left:2px">W:</span>
+      <input type="range" id="sw-slider" min="1" max="12" value="2" step="0.5" style="width:55px;accent-color:#9fcc3b" oninput="S.strokeWidth=+this.value">
+    </div>
+    <div id="pencil-opts" style="display:none;gap:4px;align-items:center">
+      <button class="ab" id="pcl-solid" onclick="setPencilStyle('solid')" style="font-size:11px;padding:3px 8px;background:rgba(159,204,59,0.3)">&#9135; Solid</button>
+      <button class="ab" id="pcl-dashed" onclick="setPencilStyle('dashed')" style="font-size:11px;padding:3px 8px">&#8212; Dash</button>
+      <button class="ab" id="pcl-dotted" onclick="setPencilStyle('dotted')" style="font-size:11px;padding:3px 8px">&#8226;&#8226; Dot</button>
+      <span style="font-size:11px;color:#9ca3af;margin-left:2px">W:</span>
+      <input type="range" id="pcl-slider" min="1" max="16" value="2" step="0.5" style="width:55px;accent-color:#9fcc3b" oninput="S.pencilWidth=+this.value">
+    </div>
+    <div id="rot-btns" style="display:none;gap:3px;align-items:center;flex-wrap:wrap;justify-content:center">
+      <button class="ab" onclick="rotatePaver(-15)" title="Rotate -15°"><span class="al">&#8630; 15°</span></button>
+      <button class="ab" onclick="rotatePaver(15)"  title="Rotate +15°"><span class="al">15° &#8631;</span></button>
+      <button class="ab" onclick="rotatePaver(-90)" title="Rotate -90°"><span class="al">&#8630; 90°</span></button>
+      <button class="ab" onclick="rotatePaver(90)"  title="Rotate +90°"><span class="al">90° &#8631;</span></button>
+    </div>
+  </div>
+</div>
 <div id="panel-backdrop" onclick="closeAll()" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,0.35);-webkit-tap-highlight-color:transparent"></div>
 <div id="cw">
   <canvas id="cv"></canvas>
   <input type="file" id="file-in" accept="image/*,.pdf,.heic,.heif" onchange="handleBgFile(event)">
   <input type="file" id="load-in" accept=".gp.json,.json" onchange="loadProject(event)">
+  <div id="rail">
+    <button class="rb rb-main" id="rail-toggle" onclick="toggleRail()" title="Show / hide tools">&#9881;</button>
+    <div id="rail-items">
+      <button class="rb" onclick="togglePanel('colors')" title="Color"><span id="sdot" style="background:#1c1c1c"></span></button>
+      <button class="rb" onclick="toggleThick()" title="Line thickness"><span id="thick-dot"></span></button>
+      <button class="rb" onclick="undo()" title="Undo">&#8617;</button>
+    </div>
+    <div id="thick-pop"><span>Thin</span><input type="range" id="thick-range" min="1" max="16" step="0.5" value="2" oninput="setThick(this.value)"><span>Thick</span></div>
+  </div>
   <div id="toast"></div>
   <div id="chain-badge">
     <span id="chain-pts">0 pts</span>
@@ -429,43 +482,6 @@ body{background:#1c1c1c;font-family:system-ui,-apple-system,sans-serif;overflow:
         </div>
         <div id="sum-content"></div>
       </div>
-    </div>
-  </div>
-</div>
-<div id="tb">
-  <div id="aux">
-    <button class="ab" id="mat-ab" onclick="togglePanel('materials')">
-      <div id="mdot" style="background:#bfe35f"></div>
-      <span class="al" id="mat-lbl">ZeroBlade</span>
-    </button>
-    <button class="ab" onclick="togglePanel('stamps')">
-      <span style="font-size:12px">&#127796;</span>
-      <span class="al" id="stamp-lbl-b">Materials</span>
-    </button>
-    <button class="ab" onclick="togglePanel('colors')">
-      <div id="sdot" style="background:#1c1c1c"></div>
-      <span class="al">Color</span>
-    </button>
-    <button class="ab" onclick="doneAct()"><span class="al">&#10003; Done</span></button>
-    <div id="line-style-btns" style="display:none;gap:4px;align-items:center">
-      <button class="ab" id="ls-solid" onclick="setLineStyle('solid')" style="font-size:11px;padding:3px 8px;background:rgba(159,204,59,0.3)">&#9135; Solid</button>
-      <button class="ab" id="ls-dashed" onclick="setLineStyle('dashed')" style="font-size:11px;padding:3px 8px">&#8212; Dash</button>
-      <button class="ab" id="ls-dotted" onclick="setLineStyle('dotted')" style="font-size:11px;padding:3px 8px">&#8226;&#8226; Dot</button>
-      <span style="font-size:11px;color:#9ca3af;margin-left:2px">W:</span>
-      <input type="range" id="sw-slider" min="1" max="12" value="2" step="0.5" style="width:55px;accent-color:#9fcc3b" oninput="S.strokeWidth=+this.value">
-    </div>
-    <div id="pencil-opts" style="display:none;gap:4px;align-items:center">
-      <button class="ab" id="pcl-solid" onclick="setPencilStyle('solid')" style="font-size:11px;padding:3px 8px;background:rgba(159,204,59,0.3)">&#9135; Solid</button>
-      <button class="ab" id="pcl-dashed" onclick="setPencilStyle('dashed')" style="font-size:11px;padding:3px 8px">&#8212; Dash</button>
-      <button class="ab" id="pcl-dotted" onclick="setPencilStyle('dotted')" style="font-size:11px;padding:3px 8px">&#8226;&#8226; Dot</button>
-      <span style="font-size:11px;color:#9ca3af;margin-left:2px">W:</span>
-      <input type="range" id="pcl-slider" min="1" max="16" value="2" step="0.5" style="width:55px;accent-color:#9fcc3b" oninput="S.pencilWidth=+this.value">
-    </div>
-    <div id="rot-btns" style="display:none;gap:3px;align-items:center;flex-wrap:wrap;justify-content:center">
-      <button class="ab" onclick="rotatePaver(-15)" title="Rotate -15°"><span class="al">&#8630; 15°</span></button>
-      <button class="ab" onclick="rotatePaver(15)"  title="Rotate +15°"><span class="al">15° &#8631;</span></button>
-      <button class="ab" onclick="rotatePaver(-90)" title="Rotate -90°"><span class="al">&#8630; 90°</span></button>
-      <button class="ab" onclick="rotatePaver(90)"  title="Rotate +90°"><span class="al">90° &#8631;</span></button>
     </div>
   </div>
 </div>
@@ -1102,13 +1118,13 @@ function drawObject(ctx,o,sel){
       else ctx.lineTo(lpts[li].x,lpts[li].y);
     }
     if(o.closed){var lc0=o.controls&&o.controls[lpts.length-1];if(lc0)ctx.quadraticCurveTo(lc0.cx,lc0.cy,lpts[0].x,lpts[0].y);else ctx.closePath();}
-    if(o.tap){ctx.save();ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=(o.lineWidth||4)+4;ctx.lineJoin='round';ctx.lineCap='round';ctx.setLineDash([]);ctx.stroke();ctx.restore();}
+    if(o.tap){ctx.save();ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=(o.lineWidth||4)+6;ctx.lineJoin='round';ctx.lineCap='round';ctx.setLineDash([]);ctx.stroke();ctx.restore();}
     ctx.stroke();
     // Segment length pills (straight segments only)
     for(var li2=0;li2<lpts.length-1;li2++){if(!(o.controls&&o.controls[li2])){var lm=mid(lpts[li2],lpts[li2+1]);pill(ctx,fmtFt(pxFt(d2(lpts[li2],lpts[li2+1]))),lm.x,lm.y-5,'#f9fafb','rgba(15,20,30,0.8)');}}
     // Endpoint dots
-    lpts.forEach(function(p,i){var _r=o.tap?(i===0?10:8):(i===0?5:3.5);ctx.beginPath();ctx.arc(p.x,p.y,_r,0,Math.PI*2);ctx.fillStyle=i===0&&!o.closed?'#9fcc3b':sc;ctx.fill();if(o.tap){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();}});
-    if(o.closed){ctx.beginPath();ctx.arc(lpts[0].x,lpts[0].y,o.tap?10:5,0,Math.PI*2);ctx.fillStyle='#9fcc3b';ctx.fill();if(o.tap){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();}}
+    lpts.forEach(function(p,i){var _r=o.tap?(i===0?18:14):(i===0?5:3.5);ctx.beginPath();ctx.arc(p.x,p.y,_r,0,Math.PI*2);ctx.fillStyle=i===0&&!o.closed?'#9fcc3b':sc;ctx.fill();if(o.tap){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();}});
+    if(o.closed){ctx.beginPath();ctx.arc(lpts[0].x,lpts[0].y,o.tap?18:5,0,Math.PI*2);ctx.fillStyle='#9fcc3b';ctx.fill();if(o.tap){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();}}
     if(o.closed)shapeLabel(ctx,o);
     // Curve handles when selected
     if(sel&&lpts.length>=2){
@@ -1275,14 +1291,14 @@ function render(){
   if(ch.length>0&&(S.tool==='line'||S.tool==='curbing'||S.tool==='tap')){
     var isCurb=S.chainType==='curbing';
     var isTap=S.chainType==='tap';
-    ctx.strokeStyle=isCurb?'#1c1c1c':'#474747';ctx.lineWidth=isCurb?6:(isTap?4:1.8);ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle=isCurb?'#1c1c1c':'#474747';ctx.lineWidth=isCurb?6:(isTap?6:1.8);ctx.lineCap='round';ctx.lineJoin='round';
     ctx.beginPath();
     if(isCurb||S.chainCurved){catmull(ch,ctx);}
     else{ctx.moveTo(ch[0].x,ch[0].y);for(var cj=1;cj<ch.length;cj++)ctx.lineTo(ch[cj].x,ch[cj].y);}
-    if(isTap){ctx.save();ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=8;ctx.stroke();ctx.restore();}
+    if(isTap){ctx.save();ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=12;ctx.stroke();ctx.restore();}
     ctx.stroke();
     for(var ci=0;ci<ch.length-1;ci++){var cm=mid(ch[ci],ch[ci+1]);pill(ctx,fmtFt(pxFt(d2(ch[ci],ch[ci+1]))),cm.x,cm.y-(isCurb?14:5),'#f9fafb','rgba(15,20,30,0.8)');}
-    ch.forEach(function(p,idx){ctx.beginPath();ctx.arc(p.x,p.y,isTap?(idx===0?10:8):(idx===0?5.5:4),0,Math.PI*2);ctx.fillStyle=idx===0?(isCurb?'#f97316':'#9fcc3b'):'#1c1c1c';ctx.fill();if(isTap){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();}});
+    ch.forEach(function(p,idx){ctx.beginPath();ctx.arc(p.x,p.y,isTap?(idx===0?18:14):(idx===0?5.5:4),0,Math.PI*2);ctx.fillStyle=idx===0?(isCurb?'#f97316':'#9fcc3b'):'#1c1c1c';ctx.fill();if(isTap){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();}});
     if(isCurb&&ch.length>0){var cmc2=ch[Math.floor(ch.length/2)];pill(ctx,'CONCRETE CURBING',cmc2.x,cmc2.y-22,'#f9fafb','rgba(15,20,30,0.9)');}
     if(S.snapPt&&ch.length>0){
       var cl=ch[ch.length-1];
@@ -1914,7 +1930,7 @@ function commitChain(closed){
     var t=S.chainType==='curbing'?'curbchain':'lineshape';
     var npts=S.chain.length;
     var newId=nid();
-    S.objs.push({id:newId,type:t,pts:S.chain.slice(),closed:closed,curved:S.chainType==='curbing',controls:new Array(closed?npts:npts-1).fill(null),color:S.col,lineWidth:S.chainType==='curbing'?(S.strokeWidth||4):(S.chainType==='tap'?Math.max(S.strokeWidth||2,4):(S.strokeWidth||2)),tap:S.chainType==='tap',lineStyle:S.lineStyle||'solid'});
+    S.objs.push({id:newId,type:t,pts:S.chain.slice(),closed:closed,curved:S.chainType==='curbing',controls:new Array(closed?npts:npts-1).fill(null),color:S.col,lineWidth:S.chainType==='curbing'?(S.strokeWidth||4):(S.chainType==='tap'?Math.max(S.strokeWidth||2,6):(S.strokeWidth||2)),tap:S.chainType==='tap',lineStyle:S.lineStyle||'solid'});
     if(closed)toast(S.chainType==='curbing'?'Curbing placed \u2713':'Shape closed \u2713 \u2014 drag orange handles to curve segments');
     else if(!closed&&S.chainType==='tap')toast('Shape open \u2713 \u2014 drag orange handles to curve segments');
     else toast('Line drawn \u2713 \u2014 drag orange dots to curve it');
@@ -2073,6 +2089,11 @@ function togglePanel(n){
     }
   }
 }
+
+function toggleRail(){var r=document.getElementById('rail');r.classList.toggle('closed');var c=r.classList.contains('closed');document.getElementById('rail-toggle').innerHTML=c?'&#9881;':'&#10005;';document.getElementById('thick-pop').style.display='none';}
+function toggleThick(){var p=document.getElementById('thick-pop');p.style.display=p.style.display==='flex'?'none':'flex';var w=S.strokeWidth||2;document.getElementById('thick-range').value=w;}
+function setThick(v){v=+v;S.strokeWidth=v;S.pencilWidth=v;var d=document.getElementById('thick-dot');var sz=Math.round(4+v*2.2);d.style.width=sz+'px';d.style.height=sz+'px';var a=document.getElementById('sw-slider');if(a)a.value=Math.min(12,v);var b=document.getElementById('pcl-slider');if(b)b.value=v;}
+document.addEventListener('DOMContentLoaded',function(){setThick(S.strokeWidth||2);});
 function closeAll(){
   document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('open');});
   S.activePanel=null;
@@ -3422,8 +3443,6 @@ async function sharePDF(){
     b.onclick=function(ev){ev.stopPropagation();toggleToolMenu(g,b);};
     g.btn=b;ts.appendChild(b);
   });
-  var ub=document.createElement('button');ub.className='tb';ub.innerHTML='<span class="ti">&#8617;</span><span class="tl">Undo</span>';
-  ub.onclick=function(){undo();};ts.appendChild(ub);
   var tm=document.createElement('div');tm.id='tool-menu';document.body.appendChild(tm);
   window.closeToolMenu=function(){tm.style.display='none';tm.dataset.g='';};
   window.toggleToolMenu=function(g,btn){
