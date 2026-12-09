@@ -2096,6 +2096,8 @@ async function satMove(dx,dy){
 }
 function satUse(){
   if(!_sat)return;
+  var _ca=document.getElementById('sum-caddr'),_ad=((_sat.label||'')||(document.getElementById('sat-addr')||{}).value||'').trim();
+  if(_ca&&_ad&&_ca.value!==_ad){_ca.value=_ad;_ca.dispatchEvent(new Event('input',{bubbles:true}));_ca.dispatchEvent(new Event('change',{bubbles:true}));}
   var img=new Image();
   img.onload=function(){
     mountBg([img],'Satellite');
