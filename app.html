@@ -2066,6 +2066,37 @@ function closeAll(){
 var _sat=null;
 function openSat(){document.getElementById('sat-ov').style.display='flex';var ad=document.getElementById('sat-addr');var ca=document.getElementById('sum-caddr');if(ad&&!ad.value&&ca&&ca.value)ad.value=ca.value;}
 function closeSat(){document.getElementById('sat-ov').style.display='none';}
+
+/* ---- address predictions ---- */
+function attachAddrSuggest(id,onPick){
+  var el=document.getElementById(id);if(!el||el._sug)return;el._sug=1;
+  var box=document.createElement('div');box.style.cssText='position:fixed;z-index:99999;background:#111827;border:1px solid #374151;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none;overflow:hidden';
+  document.body.appendChild(box);var t=null,seq=0;
+  function hide(){box.style.display='none';}
+  el.setAttribute('autocomplete','off');
+  el.addEventListener('input',function(){
+    clearTimeout(t);var q=el.value.trim();if(q.length<3){hide();return;}
+    t=setTimeout(async function(){
+      var pin='';try{pin=localStorage.getItem('gp_send_pin')||'';}catch(e){}if(!pin)return;
+      var my=++seq;
+      try{
+        var r=await fetch('/.netlify/functions/address-suggest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pin,q:q})});
+        var j=await r.json();if(my!==seq||!j.ok||!j.items||!j.items.length){hide();return;}
+        box.innerHTML='';
+        j.items.forEach(function(a){
+          var d=document.createElement('div');d.textContent=a;d.style.cssText='padding:9px 12px;font-size:13px;color:#f9fafb;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.06)';
+          d.onmouseenter=function(){d.style.background='#1f2937';};d.onmouseleave=function(){d.style.background='';};
+          d.onmousedown=function(ev){ev.preventDefault();el.value=a;hide();el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));if(onPick)onPick(a);};
+          box.appendChild(d);
+        });
+        var rc=el.getBoundingClientRect();box.style.left=rc.left+'px';box.style.top=(rc.bottom+2)+'px';box.style.width=Math.max(rc.width,260)+'px';box.style.display='block';
+      }catch(e){hide();}
+    },250);
+  });
+  el.addEventListener('blur',function(){setTimeout(hide,150);});
+  el.addEventListener('keydown',function(e){if(e.key==='Escape')hide();});
+}
+window.addEventListener('load',function(){attachAddrSuggest('sum-caddr');attachAddrSuggest('sat-addr',function(){if(typeof satSearch==='function')satSearch();});});
 async function satFetch(body){
   var pin='';try{pin=localStorage.getItem('gp_send_pin')||'';}catch(e){}
   if(!pin){pin=window.prompt('Enter your send PIN');if(!pin)return null;}
