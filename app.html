@@ -902,7 +902,7 @@ function tracePath(ctx,o){
 
 // ── Fill renderers ────────────────────────────────────────────────────────────
 // ── Material art (procedural, animated, realistic top-down) ─────────────────
-var MA={tiles:{},T:0,thumbs:{}};
+var MA={tiles:{},T:0,thumbs:{},ANIM:false};
 function _rng(seed){var s=(seed>>>0)||1;return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
 function _pick(R,a){return a[Math.floor(R()*a.length)%a.length];}
 function _tile(id){
@@ -1243,6 +1243,22 @@ function drawPressurePath(ctx, pts, col, maxW, closed){
 
 
 function applyDash(ctx,style,lw){if(style==='dashed')ctx.setLineDash([lw*4,lw*2]);else if(style==='dotted')ctx.setLineDash([lw,lw*2]);else ctx.setLineDash([]);}
+
+function drawInk(ctx,pts,col,w){
+  var n=pts.length;if(!n)return;
+  ctx.save();ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash([]);
+  function wd(p){return Math.max(.35,w*(.35+1.3*(p==null?.5:p)));}
+  if(n<3){ctx.beginPath();ctx.arc(pts[0].x,pts[0].y,wd(pts[0].p)/2,0,Math.PI*2);ctx.fill();if(n===2&&Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y)>.05){ctx.lineWidth=wd(pts[0].p);ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);ctx.lineTo(pts[1].x,pts[1].y);ctx.stroke();}ctx.restore();return;}
+  var prev={x:pts[0].x,y:pts[0].y};
+  for(var i=1;i<n-1;i++){
+    var m={x:(pts[i].x+pts[i+1].x)/2,y:(pts[i].y+pts[i+1].y)/2};
+    ctx.lineWidth=wd((pts[i].p+(pts[i-1].p==null?.5:pts[i-1].p))/2);
+    ctx.beginPath();ctx.moveTo(prev.x,prev.y);ctx.quadraticCurveTo(pts[i].x,pts[i].y,m.x,m.y);ctx.stroke();
+    prev=m;
+  }
+  ctx.lineWidth=wd(pts[n-1].p);ctx.beginPath();ctx.moveTo(prev.x,prev.y);ctx.lineTo(pts[n-1].x,pts[n-1].y);ctx.stroke();
+  ctx.restore();
+}
 function drawObject(ctx,o,sel){
   if(!o)return;
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
@@ -1281,13 +1297,13 @@ function drawObject(ctx,o,sel){
       else ctx.lineTo(lpts[li].x,lpts[li].y);
     }
     if(o.closed){var lc0=o.controls&&o.controls[lpts.length-1];if(lc0)ctx.quadraticCurveTo(lc0.cx,lc0.cy,lpts[0].x,lpts[0].y);else ctx.closePath();}
-    if(o.tap){ctx.save();ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=(o.lineWidth||4)+6;ctx.lineJoin='round';ctx.lineCap='round';ctx.setLineDash([]);ctx.stroke();ctx.restore();}
+    if(o.tap&&!o.closed){ctx.save();ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=(o.lineWidth||4)+6;ctx.lineJoin='round';ctx.lineCap='round';ctx.setLineDash([]);ctx.stroke();ctx.restore();}
     ctx.stroke();
     // Segment length pills (straight segments only)
     for(var li2=0;li2<lpts.length-1;li2++){if(!(o.controls&&o.controls[li2])){var lm=mid(lpts[li2],lpts[li2+1]);pill(ctx,fmtFt(pxFt(d2(lpts[li2],lpts[li2+1]))),lm.x,lm.y-5,'#f9fafb','rgba(15,20,30,0.8)');}}
     // Endpoint dots
-    lpts.forEach(function(p,i){var _r=o.tap?(i===0?18:14):(i===0?5:3.5);ctx.beginPath();ctx.arc(p.x,p.y,_r,0,Math.PI*2);ctx.fillStyle=i===0&&!o.closed?'#9fcc3b':sc;ctx.fill();if(o.tap){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();}});
-    if(o.closed){ctx.beginPath();ctx.arc(lpts[0].x,lpts[0].y,o.tap?18:5,0,Math.PI*2);ctx.fillStyle='#9fcc3b';ctx.fill();if(o.tap){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();}}
+    lpts.forEach(function(p,i){if(o.tap&&o.closed)return;var _r=o.tap?(i===0?18:14):(i===0?5:3.5);ctx.beginPath();ctx.arc(p.x,p.y,_r,0,Math.PI*2);ctx.fillStyle=i===0&&!o.closed?'#9fcc3b':sc;ctx.fill();if(o.tap){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();}});
+    if(o.closed){ctx.beginPath();ctx.arc(lpts[0].x,lpts[0].y,o.tap?0.01:5,0,Math.PI*2);ctx.fillStyle='#9fcc3b';ctx.fill();if(o.tap){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();}}
     if(o.closed)shapeLabel(ctx,o);
     // Curve handles when selected
     if(sel&&lpts.length>=2){
@@ -1329,7 +1345,8 @@ function drawObject(ctx,o,sel){
     }
     if(o.closed)shapeLabel(ctx,o);
   } else if(o.type==='pencil'){
-    ctx.beginPath();catmull(o.pts||[],ctx);if(o.closed)ctx.closePath();ctx.stroke();
+    if(o.closed||(o.lineStyle&&o.lineStyle!=='solid')){ctx.beginPath();catmull(o.pts||[],ctx);if(o.closed)ctx.closePath();ctx.stroke();}
+    else drawInk(ctx,o.pts||[],sel?'#facc15':(o.color||'#1c1c1c'),o.lineWidth||2);
     if(o.closed)shapeLabel(ctx,o);
   } else if(o.type==='penpath'){
     var ppCol=sel?'#facc15':(o.color||S.col);
@@ -1437,8 +1454,8 @@ var _lastAnim=0;
 function _hasAnim(){for(var i=0;i<S.objs.length;i++){var o=S.objs[i];if(o.type==='stamp'&&o.stampId!=='paver')return true;if(o.fill&&o.fill!=='custom')return true;}return false;}
 function render(){
   var W=cv.width,H=cv.height;
-  var _nw=performance.now();MA.T=_nw/1000;
-  if(!S.exportClean&&!document.hidden&&_nw-_lastAnim>70&&_hasAnim()){_lastAnim=_nw;_sDirty=true;}
+  var _nw=performance.now();MA.T=MA.ANIM?_nw/1000:1.3;
+  if(MA.ANIM&&!S.exportClean&&!document.hidden&&_nw-_lastAnim>70&&_hasAnim()){_lastAnim=_nw;_sDirty=true;}
   if(_sDirty||_sRendGen!==_sGen||_sc.width!==W||_sc.height!==H||S.pan.x!==_sPan.x||S.pan.y!==_sPan.y||S.scale!==_sScale)renderStatic(W,H);
   // Blit static layer (bg + grid + objects)
   ctx.drawImage(_sc,0,0);
@@ -1446,7 +1463,7 @@ function render(){
   // Only active preview and selection handles on dynamic layer
   var selObj=null;for(var oi=0;oi<S.objs.length;oi++){if(S.objs[oi].id===S.sel){selObj=S.objs[oi];break;}}
   if(S.calLine&&S.calLine.start){drawObject(ctx,{type:'line',start:S.calLine.start,end:S.calLine.end,color:'#3b82f6',lineWidth:3},false);}
-  if(S.preview){ctx.globalAlpha=0.48;drawObject(ctx,S.preview,false);ctx.globalAlpha=1;}
+  if(S.preview){ctx.globalAlpha=S.preview.type==='pencil'?1:0.48;drawObject(ctx,S.preview,false);ctx.globalAlpha=1;}
   // Show anchor dot for line chain start point
   if(S.tool==='line'&&S.lastLinePt&&!S.drawing){
     ctx.beginPath();ctx.arc(S.lastLinePt.x,S.lastLinePt.y,7,0,Math.PI*2);
@@ -1629,11 +1646,12 @@ function onPD(e){
       return;
     }
     if(S.pinching) return; // wait for all fingers up
+    if(S.penSeen&&S.tool==='pencil') return; // Apple Pencil in use: resting palm / fingers never draw
   }
 
   // ── PEN (stylus) POINTER ─────────────────────────────────────────────────
   if(isPen){
-    S.penDown=true;
+    S.penSeen=true;S.penDown=true;
     // Pen always cancels any stuck pinch from finger use
     if(S.pinching){ S.pinching=false; S.touchPtrs.clear(); }
   }
@@ -1659,6 +1677,7 @@ function onPD(e){
 
   // Select / move
   if(S.tool==='select'){
+    if(tryDoubleTapCurve(wp,sc))return;
     if(S.sel){
       var selO=getObjById(S.sel);
       if(selO){
@@ -1798,7 +1817,8 @@ function onPD(e){
   // Pencil — plain freehand, no measurements
   if(S.tool==='pencil'){
     S.drawing=true;S.phase='drawing';
-    S.pencilPts=[wp];return;
+    S.pencilPts=[{x:wp.x,y:wp.y,p:isPen?Math.max(.08,e.pressure||.5):.5}];
+    S.preview={type:'pencil',pts:S.pencilPts.slice(),color:S.col,lineWidth:S.pencilWidth||2,lineStyle:S.pencilStyle||'solid'};return;
   }
   // Smooth Pen — pressure-sensitive
   if(S.tool==='pen'){
@@ -1882,8 +1902,8 @@ function _onPM(e){
   if(S.tool==='measure') S.preview={type:'line',start:S.startPt||wp,end:sn,color:'#3b82f6',lineWidth:1.5};
   else if(S.tool==='rect') S.preview={type:'rect',start:S.startPt||wp,end:sn,color:S.col,lineWidth:1.8};
   else if(S.tool==='pencil'&&S.pencilPts){
-    var pl0=S.pencilPts[S.pencilPts.length-1];
-    if(!pl0||d2(pl0,wp)>1/S.scale)S.pencilPts.push(wp);
+    var pl0=S.pencilPts[S.pencilPts.length-1],_pp=isPen?Math.max(.08,e.pressure||.5):.5;
+    if(!pl0||d2(pl0,wp)>.35/S.scale){var _sm=isPen?0:.3;S.pencilPts.push({x:pl0&&_sm?pl0.x*_sm+wp.x*(1-_sm):wp.x,y:pl0&&_sm?pl0.y*_sm+wp.y*(1-_sm):wp.y,p:pl0?pl0.p*.5+_pp*.5:_pp});}
     S.preview={type:'pencil',pts:S.pencilPts.slice(),color:S.col,lineWidth:S.pencilWidth||2,lineStyle:S.pencilStyle||'solid'};
   }
   else if(S.tool==='pen'&&S.penDrawing){
@@ -1983,7 +2003,8 @@ function onPU(e){
   if(S.tool==='dimension'&&S.startPt){if(d2(S.startPt,wp)>8){pushUndo();S.objs.push({id:nid(),type:'dimension',start:S.startPt,end:wp,color:'#1d4ed8',lineWidth:1.5});}S.preview=null;S.startPt=null;S.drawing=false;S.phase='idle';return;}
   if(S.tool==='dimension'&&S.startPt){if(d2(S.startPt,wp)>8){pushUndo();S.objs.push({id:nid(),type:'dimension',start:S.startPt,end:wp,color:'#1d4ed8',lineWidth:1.5});}S.preview=null;S.startPt=null;S.drawing=false;S.phase='idle';return;}
   if(S.tool==='pencil'){
-    if(S.pencilPts&&S.pencilPts.length>2){
+    if(S.pencilPts&&S.pencilPts.length>0){
+      if(S.pencilPts.length===1)S.pencilPts.push({x:S.pencilPts[0].x+.01,y:S.pencilPts[0].y,p:S.pencilPts[0].p});
       pushUndo();
       S.objs.push({id:nid(),type:'pencil',pts:S.pencilPts.slice(),closed:false,color:S.col,lineWidth:S.pencilWidth||2,lineStyle:S.pencilStyle||'solid'});
     }
@@ -2022,6 +2043,49 @@ function kick(){
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────
+
+function _quadFromCatmull(pts,closed){
+  var n=pts.length,ns=closed?n:n-1,out=[];
+  for(var i=0;i<ns;i++){
+    var p1=pts[i],p2=pts[(i+1)%n],p0=(i>0||closed)?pts[(i-1+n)%n]:p1,p3=(i+2<n||closed)?pts[(i+2)%n]:p2;
+    var c1x=p1.x+(p2.x-p0.x)/6,c1y=p1.y+(p2.y-p0.y)/6,c2x=p2.x-(p3.x-p1.x)/6,c2y=p2.y-(p3.y-p1.y)/6;
+    out.push({cx:(3*c1x+3*c2x-p1.x-p2.x)/4,cy:(3*c1y+3*c2y-p1.y-p2.y)/4});
+  }
+  return out;
+}
+function _segHit(wp){
+  var tol=16/S.scale,best=null;
+  for(var oi=S.objs.length-1;oi>=0;oi--){
+    var o=S.objs[oi];if((o.type!=='lineshape'&&o.type!=='curbchain')||!o.pts||o.pts.length<2)continue;
+    var n=o.pts.length,ns=o.closed?n:n-1;
+    for(var i=0;i<ns;i++){
+      var a=o.pts[i],b=o.pts[(i+1)%n],c=o.controls&&o.controls[i],bestD=1e9,bp=null;
+      for(var k=0;k<=16;k++){var t=k/16,u=1-t,px,py;
+        if(c){px=u*u*a.x+2*u*t*c.cx+t*t*b.x;py=u*u*a.y+2*u*t*c.cy+t*t*b.y;}else{px=a.x+(b.x-a.x)*t;py=a.y+(b.y-a.y)*t;}
+        var dd=Math.hypot(wp.x-px,wp.y-py);if(dd<bestD){bestD=dd;bp={x:px,y:py};}}
+      if(bestD<tol&&(!best||bestD<best.d))best={o:o,idx:oi,seg:i,d:bestD,p:bp};
+    }
+    if(best)return best;
+  }
+  return null;
+}
+function tryDoubleTapCurve(wp,sc){
+  var now=Date.now(),dt=now-(S._ltT||0),dd=S._ltP?Math.hypot(sc.x-S._ltP.x,sc.y-S._ltP.y):999;
+  S._ltT=now;S._ltP={x:sc.x,y:sc.y};
+  if(dt>380||dd>26)return false;
+  var h=_segHit(wp);if(!h)return false;
+  S._ltT=0;pushUndo();
+  var o=JSON.parse(JSON.stringify(h.o));S.objs[h.idx]=o;
+  var isCatmull=(o.type==='curbchain'&&o.curved!==false)||(o.type==='lineshape'&&o.curved);
+  if(isCatmull){o.controls=_quadFromCatmull(o.pts,o.closed);o.curved=false;}
+  var ns=o.pts.length-(o.closed?0:1);
+  if(!o.controls)o.controls=new Array(ns).fill(null);while(o.controls.length<ns)o.controls.push(null);
+  if(!o.controls[h.seg])o.controls[h.seg]={cx:h.p.x,cy:h.p.y};
+  _sGen++;setSel(o.id);
+  S.drawing=true;S.phase='curve-drag';S.moveId=o.id;S.curveHandleIdx=h.seg;
+  toast('Drag to curve this line');
+  return true;
+}
 function getObjById(id){for(var i=0;i<S.objs.length;i++){if(S.objs[i].id===id)return S.objs[i];}return null;}
 function ptNearSeg(pt,a,b,thr){var dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;if(l2===0)return Math.hypot(pt.x-a.x,pt.y-a.y)<thr;var t=Math.max(0,Math.min(1,((pt.x-a.x)*dx+(pt.y-a.y)*dy)/l2));return Math.hypot(pt.x-(a.x+t*dx),pt.y-(a.y+t*dy))<thr;}
 function zoomIn(){var f=1.25,cx=cv.width/2,cy=cv.height/2;S.scale=Math.min(16,S.scale*f);S.pan={x:cx-(cx-S.pan.x)*f,y:cy-(cy-S.pan.y)*f};}
