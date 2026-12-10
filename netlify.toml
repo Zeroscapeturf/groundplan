@@ -10,6 +10,12 @@
 # Password protection is handled via Netlify Identity
 # Set up in Netlify dashboard > Site settings > Identity
 
+[[headers]]
+  for = "/media/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+    Access-Control-Allow-Origin = "*"
+
 [functions]
   directory = "netlify/functions"
 

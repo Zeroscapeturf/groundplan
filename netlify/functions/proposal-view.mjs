@@ -1,6 +1,7 @@
 import { getStore } from "@netlify/blobs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const PICK = "(function(){var v=document.getElementById('bgv');if(!v)return;var c=navigator.connection||{};var big=Math.max(screen.width,screen.height)*(window.devicePixelRatio||1)>=2000;var slow=c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||'');v.src=(big&&!slow)?'/media/bg-4k.mp4':'/media/bg-1080.mp4';v.muted=true;var p=v.play();if(p&&p.catch)p.catch(function(){});})();";
 const esc = (s) => JSON.stringify(s).replace(/</g, "\\u003c").split(String.fromCharCode(0x2028)).join("\\u2028").split(String.fromCharCode(0x2029)).join("\\u2029");
 
 
@@ -29,7 +30,7 @@ export default async (req) => {
   const id = cands.find((x) => UUID.test(x)) || "";
   if (!UUID.test(id)) return new Response("Not found", { status: 404 });
   const store = getStore({ name: "proposals", consistency: "strong" });
-  const html = await store.get(`html/${id}`, { type: "text" });
+  let html = await store.get(`html/${id}`, { type: "text" });
   if (html === null) return new Response("Proposal not found", { status: 404 });
   let signed = null;
   const raw = await store.get(`sig/${id}`, { type: "text" });
@@ -44,6 +45,13 @@ export default async (req) => {
     `document.querySelectorAll('[onclick*="openProposalSigning"]').forEach(function(x){x.onclick=null;x.style.pointerEvents='none';});}` +
     `if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();})();</script>` +
     `<script>${THANKS}</script>`;
+  const origin = new URL(req.url).origin;
+  const bgv = `<style>@media print{.gp-cover-video{display:none}}</style><script>(function(){function go(){var el=document.getElementById('gp-cover-photo')||document.querySelector('[style*="574/838"],[style*="574 / 838"]');if(!el||el.querySelector('video'))return;` +
+    `var v=document.createElement('video');v.id='bgv';v.className='gp-cover-video';v.autoplay=true;v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.preload='auto';v.poster='${origin}/media/bg-poster.jpg';` +
+    `v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block';el.insertBefore(v,el.firstChild);` +
+    `${PICK.replace(/'\/media\//g, "'" + origin + "/media/")}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();})();</script>`;
+  const bi = html.lastIndexOf("</body>");
+  if (bi >= 0) html = html.slice(0, bi) + bgv + html.slice(bi);
   const i = html.lastIndexOf("</body>");
   const full = html.slice(0, i) + inject + html.slice(i);
 
